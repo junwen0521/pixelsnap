@@ -93,13 +93,13 @@ export default {
   '<p>For art that is genuinely NES-legal, reduce your image to 3 colours plus transparency per sprite and check the result in a NES-specific editor. PixelSnap helps with the first step: finding a believable colour mapping.</p>',
   '<h2>Steps</h2>',
   '<ol>',
-  '<li>Open the <a href="/app">tool</a> and drop in your image. The NES palette is a Pro option.</li>',
-  '<li>Set <b>Palette</b> to <i>NES</i>, width to 32 or 64 for a sprite, 128–256 for a full screen.</li>',
+  '<li>Open the <a href="/app">tool</a> and drop in your image. You can preview the NES palette on the free plan; exporting with it is part of <a href="/pricing">Pro</a>.</li>',
+  '<li>Set <b>Palette</b> to <i>NES (55)</i>, and the width to 32 or 64 for a sprite, or 128 to 256 for a full screen (widths above 64 are Pro as well).</li>',
   '<li>Use <b>Bayer</b> dithering sparingly; the NES look relies on flat colour with hard edges.</li>',
   '<li>If the result has more than three colours per sprite and you need it legal, switch to <b>Auto N</b> (Pro) with N = 3 or 4 and recolour with the NES list manually.</li>',
   '</ol>',
   '<h2>Look and feel</h2>',
-  '<ul><li>Strong outlines in black, flat fills, no gradients.</li><li>Skin tones are limited; pink and orange from the list work best.</li><li>256 px wide full-screen art is Pro; free exports stop at 64.</li></ul>'
+  '<ul><li>Strong outlines in black, flat fills, no gradients.</li><li>Skin tones are limited; pink and orange from the list work best.</li><li>A full NES screen is 256 px wide, which Pro supports.</li></ul>'
   ],
   faq: [
   ['Why do my colours differ from my emulator’s?','Emulators ship different NES palettes. Use a Custom HEX list (Pro) to match yours.'],
