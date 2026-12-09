@@ -39,7 +39,7 @@
   });
 
   // ---------------- success page: claim license ----------------
-  if ($("claimMsg")) {
+  if ($("claimMsg") && $("claimKey")) {
     var claim = store.get("ps_claim");
     if (!claim) { $("claimMsg").textContent = T("Your license key is in the receipt e-mail from the payment provider and in its customer portal. Paste it in the tool under “Enter Pro license key”.", "授權碼在金流寄給你的收據信和客戶入口裡，請在工具的「輸入 Pro 授權碼」貼上。"); }
     else {

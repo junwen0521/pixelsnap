@@ -25,7 +25,7 @@ for (const p of ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-ex
 assert.equal((await call("/nope")).s, 404); assert.equal((await call("/zh-tw/nope")).s, 404);
 const sm = (await call("/sitemap.xml")).txt; assert.match(sm, /\/zh-tw\/pricing/); assert.match(sm, /hreflang="en"/);
 assert.doesNotMatch((await call("/")).txt, /Unity \/ Godot 可讀|Unity\/Godot-readable/);
-assert.match((await call("/terms")).txt, /待用戶確認/); assert.match((await call("/zh-tw/pricing")).txt, /待用戶確認/);
+assert.doesNotMatch((await call("/terms")).txt, /待用戶確認|Pending owner/); assert.doesNotMatch((await call("/zh-tw/pricing")).txt, /待用戶確認/);
 console.log("ok   pages (en + zh-tw) 200, hreflang, sitemap, contact, refund marked pending");
 
 // free quota: 5 per device, IP ceiling 30, scripts without device id get 5 per IP
