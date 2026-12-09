@@ -1,0 +1,24 @@
+name = "pixelsnap"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Static client assets are bundled into the Worker as text modules
+rules = [{ type = "Text", globs = ["**/*.txt"], fallthrough = false }]
+
+[vars]
+SITE_URL = "https://pixelsnap.wuyoung877.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pixelsnap-db"
+database_id = "58c7e092-4d49-472a-bebe-a2da13b9e949"
+
+# Secrets (set with: npx wrangler secret put NAME). Leave unset = 付款「即將開放」.
+#   HASH_SALT                         random string for hashing IPs (required)
+#   LEMONSQUEEZY_CHECKOUT_URL_MONTHLY  Lemon Squeezy share/checkout URL of the monthly variant
+#   LEMONSQUEEZY_CHECKOUT_URL_YEARLY   Lemon Squeezy share/checkout URL of the yearly variant
+#   LEMONSQUEEZY_WEBHOOK_SECRET        signing secret of the Lemon Squeezy webhook
+#   STRIPE_PAYMENT_LINK_MONTHLY        (alternative) Stripe Payment Link URL
+#   STRIPE_PAYMENT_LINK_YEARLY
+#   STRIPE_WEBHOOK_SECRET              whsec_... of the Stripe webhook endpoint

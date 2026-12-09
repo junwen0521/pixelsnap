@@ -1,0 +1,12 @@
+{
+  "name": "pixelsnap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "test": "node tests/webhook.test.mjs && node tests/core.test.js 10.6 3 20"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
