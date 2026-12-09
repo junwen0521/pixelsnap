@@ -3,10 +3,21 @@
   "use strict";
   var LS_KEY = "ps_license";
   var $ = function (id) { return document.getElementById(id); };
-  var license = localStorage.getItem(LS_KEY) || "";
-  var status = null;
-  var device = localStorage.getItem("ps_device");
-  if (!device || !/^[0-9a-f-]{36}$/.test(device)) { device = (crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-" + String(Date.now()).slice(-12).padStart(12, "0")); localStorage.setItem("ps_device", device); }
+  var ZH = /^zh/i.test(document.documentElement.lang);
+  var T = function (en, zh) { return ZH ? zh : en; };
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+  // ---------------- language: English at /, 中文 at /zh-tw. First visit follows the browser language. ----------------
+  document.querySelectorAll("a.lang").forEach(function (a) { a.addEventListener("click", function () { store.set("ps_lang", a.dataset.lang); }); });
+  (function () {
+    var saved = store.get("ps_lang"), path = location.pathname;
+    var wantZh = saved ? saved === "zh" : (navigator.languages && navigator.languages[0] || navigator.language || "").toLowerCase().indexOf("zh") === 0;
+    if (!saved && wantZh && !ZH && !/^\/zh-tw(\/|$)/.test(path)) location.replace("/zh-tw" + (path === "/" ? "" : path) + location.search + location.hash);
+  })();
+
+  var license = store.get(LS_KEY) || "";
+  var device = store.get("ps_device");
+  if (!device || !/^[0-9a-f-]{36}$/.test(device)) { device = (crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-" + String(Date.now()).slice(-12).padStart(12, "0")); store.set("ps_device", device); }
 
   function api(path, opts) {
     opts = opts || {};
@@ -15,31 +26,32 @@
     opts.headers["x-device"] = device;
     return fetch(path, opts).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
   }
+  function fmtTime(iso) { try { return new Date(iso).toLocaleString(ZH ? "zh-TW" : undefined, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }); } catch (e) { return iso; } }
 
   // ---------------- pricing page: checkout ----------------
   document.querySelectorAll(".buy").forEach(function (b) {
     b.addEventListener("click", function () {
       api("/api/checkout?plan=" + b.dataset.plan).then(function (j) {
-        if (j.url && j.claim) { localStorage.setItem("ps_claim", j.claim); location.href = j.url; }
-        else alert(j.message || "付款功能即將開放");
+        if (j.url) { if (j.claim) store.set("ps_claim", j.claim); location.href = j.url; }
+        else alert(T("Checkout is coming soon.", "付款功能即將開放"));
       });
     });
   });
 
   // ---------------- success page: claim license ----------------
   if ($("claimMsg")) {
-    var claim = localStorage.getItem("ps_claim");
-    if (!claim) { $("claimMsg").textContent = "找不到這個瀏覽器的付款紀錄。若你已付款，請用收據上的聯絡方式與我們聯繫。"; }
+    var claim = store.get("ps_claim");
+    if (!claim) { $("claimMsg").textContent = T("Your license key is in the receipt e-mail from the payment provider and in its customer portal. Paste it in the tool under “Enter Pro license key”.", "授權碼在金流寄給你的收據信和客戶入口裡，請在工具的「輸入 Pro 授權碼」貼上。"); }
     else {
       var tries = 0;
       var poll = function () {
         api("/api/license/claim?claim=" + encodeURIComponent(claim)).then(function (j) {
           if (j.key) {
-            localStorage.setItem(LS_KEY, j.key); localStorage.removeItem("ps_claim");
-            $("claimMsg").textContent = "你的 Pro 授權碼（已自動啟用在這個瀏覽器，請另外保存）："; $("claimKey").textContent = j.key;
+            store.set(LS_KEY, j.key); store.del("ps_claim");
+            $("claimMsg").textContent = T("Your Pro license key (already active in this browser, keep a copy):", "你的 Pro 授權碼（已自動啟用在這個瀏覽器，請另外保存）："); $("claimKey").textContent = j.key;
           } else if (++tries < 40) setTimeout(poll, 3000);
-          else $("claimMsg").textContent = "還沒收到付款通知。請稍後重新整理此頁，或用收據上的聯絡方式與我們聯繫。";
-        });
+          else $("claimMsg").textContent = T("We have not received the payment notice yet. Reload this page in a minute, or check the receipt e-mail.", "還沒收到付款通知。請稍後重新整理，或查看收據信。");
+        }).catch(function () { if (++tries < 40) setTimeout(poll, 3000); });
       };
       poll();
     }
@@ -60,7 +72,10 @@
   function dist(a, r, g, b) { var rm = (a[0] + r) / 2, dr = a[0] - r, dg = a[1] - g, db = a[2] - b; return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; }
   function nearest(pal, r, g, b) { var bi = 0, bd = Infinity; for (var i = 0; i < pal.length; i++) { var d = dist(pal[i], r, g, b); if (d < bd) { bd = d; bi = i; } } return pal[bi]; }
 
+  // seeded PRNG so the same image + settings always give the same auto palette
+  function rng(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function kmeans(datas, k) {
+    var rand = rng(0x5eed + k);
     var pts = [];
     datas.forEach(function (d) { for (var i = 0; i < d.data.length; i += 4) if (d.data[i + 3] >= 128) pts.push([d.data[i], d.data[i + 1], d.data[i + 2]]); });
     if (!pts.length) return [[0, 0, 0]];
@@ -71,7 +86,7 @@
     while (cents.length < k) {
       var sum = 0; for (var i = 0; i < dmin.length; i++) sum += dmin[i];
       if (sum === 0) break;
-      var t = Math.random() * sum, j = 0; for (; j < dmin.length - 1; j++) { t -= dmin[j]; if (t <= 0) break; }
+      var t = rand() * sum, j = 0; for (; j < dmin.length - 1; j++) { t -= dmin[j]; if (t <= 0) break; }
       cents.push(pts[j].slice());
       for (var m = 0; m < pts.length; m++) { var dd = dist(cents[cents.length - 1], pts[m][0], pts[m][1], pts[m][2]); if (dd < dmin[m]) dmin[m] = dd; }
     }
@@ -88,51 +103,130 @@
   }
 
   // ---------------- grid detection for AI "fake pixel art" ----------------
-  function detectAxis(img, W, H, vertical) {
-    var n = vertical ? H : W, other = vertical ? W : H, d = img.data;
-    var diff = new Float64Array(n), stepO = Math.max(1, Math.floor(other / 256));
+  // 1) edge profile per axis, 2) edge peaks, 3) for every candidate cell size p find the
+  // phase that explains most edge energy, 4) pick the LARGEST p that still explains almost all
+  // edges (smaller divisors explain them too, multiples do not), 5) snap each grid line to the
+  // nearest real edge so drifting / non-uniform AI grids still map cell by cell.
+  function edgeProfile(img, vertical) {
+    var W = img.width, H = img.height, d = img.data;
+    var n = vertical ? H : W, other = vertical ? W : H, stepO = Math.max(1, Math.floor(other / 384));
+    var prof = new Float64Array(n + 1);
     for (var i = 1; i < n; i++) {
       var s = 0;
       for (var o = 0; o < other; o += stepO) {
         var a = vertical ? ((i * W + o) * 4) : ((o * W + i) * 4);
         var b = vertical ? (((i - 1) * W + o) * 4) : ((o * W + i - 1) * 4);
-        s += Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) + Math.abs(d[a + 3] - d[b + 3]);
+        var aa = d[a + 3], ab = d[b + 3];
+        if (aa < 128 && ab < 128) continue;
+        var m = Math.max(Math.abs(d[a] - d[b]), Math.abs(d[a + 1] - d[b + 1]), Math.abs(d[a + 2] - d[b + 2]), Math.abs(aa - ab));
+        if (m > 24) s += m; // ignore JPEG / dithering noise inside a cell
       }
-      diff[i] = s;
+      prof[i] = s;
     }
-    var mean = 0; for (i = 1; i < n; i++) mean += diff[i]; mean /= (n - 1);
-    if (mean === 0) return null;
-    var results = [], global = 0;
-    for (var p = 2; p <= Math.min(64, n / 4); p = Math.round((p + 0.05) * 100) / 100) {
-      var best = 0, bo = 0;
-      for (var off = 0; off < p; off += 0.5) {
-        var tot = 0, cnt = 0;
-        for (var x = off; x < n; x += p) { var xi = Math.round(x); if (xi > 0 && xi < n) { tot += diff[xi]; cnt++; } }
-        var sc = cnt ? tot / cnt / mean : 0;
-        if (sc > best) { best = sc; bo = off; }
+    return prof;
+  }
+  function edgePeaks(prof) {
+    var n = prof.length - 1, mean = 0, cnt = 0, pk = [];
+    for (var i = 1; i < n; i++) if (prof[i] > 0) { mean += prof[i]; cnt++; }
+    if (!cnt) return pk;
+    mean /= cnt;
+    for (i = 1; i < n; i++) {
+      var v = prof[i];
+      if (v < mean * 0.35) continue;
+      if (v >= prof[i - 1] && v > prof[i + 1]) {
+        // sub-pixel centre of the blurred edge
+        var l = prof[i - 1], r = prof[i + 1], den = l - 2 * v + r, off = den < 0 ? 0.5 * (l - r) / den : 0;
+        pk.push({ x: i + Math.max(-0.5, Math.min(0.5, off)), w: v });
       }
-      results.push({ p: p, o: bo, s: best }); if (best > global) global = best;
     }
-    if (global < 1.8) return null;
-    for (var r = 0; r < results.length; r++) if (results[r].s >= global * 0.7) return results[r];
+    return pk;
+  }
+  function explain(pk, total, p) {
+    // best phase for period p using a weighted circular histogram (bins of 0.25 px)
+    var bins = Math.max(4, Math.round(p * 4)), h = new Float64Array(bins), tol = Math.max(0.5, 0.14 * p);
+    for (var i = 0; i < pk.length; i++) { var ph = pk[i].x % p; h[Math.floor(ph / p * bins) % bins] += pk[i].w; }
+    var win = Math.max(1, Math.round(tol / p * bins)), best = -1, bo = 0, run = 0, j;
+    for (j = -win; j <= win; j++) run += h[(j + bins) % bins];
+    for (var c = 0; c < bins; c++) {
+      if (run > best) { best = run; bo = c; }
+      run += h[(c + win + 1) % bins] - h[(c - win + bins) % bins];
+    }
+    return { p: p, o: (bo + 0.5) / bins * p, e: best / total, cover: Math.min(1, (2 * win + 1) / bins) };
+  }
+  function axisCurve(img, vertical) {
+    var n = vertical ? img.height : img.width, prof = edgeProfile(img, vertical), pk = edgePeaks(prof);
+    var total = 0; pk.forEach(function (q) { total += q.w; });
+    var maxP = Math.min(128, n / 5), curve = [];
+    if (pk.length < 4 || !total) return { n: n, prof: prof, pk: pk, curve: curve };
+    for (var p = 2; p <= maxP; p = Math.round((p + (p < 16 ? 0.05 : 0.1)) * 100) / 100) curve.push(explain(pk, total, p));
+    return { n: n, prof: prof, pk: pk, curve: curve };
+  }
+  function pickPeriod(ax, ay) {
+    // square cells: combine both axes; choose the largest p that explains >= 88% of the best
+    var bx = {}, by = {}, best = 0, i, cands = [];
+    ax.curve.forEach(function (c) { bx[c.p] = c; });
+    ay.curve.forEach(function (c) { by[c.p] = c; });
+    ax.curve.forEach(function (c) {
+      var d = by[c.p]; if (!d) return;
+      var e = (c.e + d.e) / 2, lift = e / Math.max(0.05, (c.cover + d.cover) / 2);
+      if (lift < 2.2) return;
+      cands.push({ p: c.p, e: e, lift: lift, x: c, y: d }); if (e > best) best = e;
+    });
+    if (!cands.length || best < 0.45) return null;
+    for (i = cands.length - 1; i >= 0; i--) if (cands[i].e >= best * 0.88) return cands[i];
     return null;
   }
+  function refineAxis(ax, p0) {
+    // per-axis refinement within ±6% of the shared period
+    var best = null;
+    ax.curve.forEach(function (c) { if (Math.abs(c.p - p0) <= p0 * 0.06 + 0.05 && (!best || c.e > best.e + 0.01 || (Math.abs(c.e - best.e) <= 0.01 && c.p > best.p))) best = c; });
+    return best;
+  }
+  function snapLines(ax, g) {
+    // grid lines o + k p, each moved to the strongest real edge within ±35% of a cell
+    var n = ax.n, p = g.p, lines = [], k0 = Math.ceil((0 - g.o) / p), j = 0, pk = ax.pk;
+    for (var k = k0; g.o + k * p < n + p * 0.5; k++) {
+      var t = g.o + k * p, win = p * 0.35, bx = null, bw = 0;
+      while (j < pk.length && pk[j].x < t - win) j++;
+      for (var q = j; q < pk.length && pk[q].x <= t + win; q++) if (pk[q].w > bw) { bw = pk[q].w; bx = pk[q].x; }
+      var x = bx !== null ? bx : t;
+      if (x <= 0 || x >= n) continue;
+      if (lines.length && x - lines[lines.length - 1] < p * 0.5) continue;
+      lines.push(x);
+    }
+    var out = [];
+    if (!lines.length || lines[0] >= p * 0.6) out.push(0);
+    lines.forEach(function (x) { out.push(x); });
+    if (n - out[out.length - 1] >= p * 0.6) out.push(n);
+    else out[out.length - 1] = n;
+    return out;
+  }
+  function detectGrid(img) {
+    var ax = axisCurve(img, false), ay = axisCurve(img, true);
+    var c = pickPeriod(ax, ay); if (!c) return null;
+    var gx = refineAxis(ax, c.p) || c.x, gy = refineAxis(ay, c.p) || c.y;
+    return { x: { p: gx.p, o: gx.o, lines: snapLines(ax, gx) }, y: { p: gy.p, o: gy.o, lines: snapLines(ay, gy) }, confidence: c.e };
+  }
   function gridResample(img, W, H, gx, gy) {
-    var cw = Math.floor((W - gx.o) / gx.p), ch = Math.floor((H - gy.o) / gy.p);
+    var xs = gx.lines, ys = gy.lines, cw = xs.length - 1, ch = ys.length - 1;
     var out = new ImageData(Math.max(1, cw), Math.max(1, ch)), d = img.data;
     for (var cy = 0; cy < ch; cy++) for (var cx = 0; cx < cw; cx++) {
-      var x0 = gx.o + cx * gx.p, y0 = gy.o + cy * gy.p;
-      var xa = Math.round(x0 + gx.p * 0.2), xb = Math.max(xa + 1, Math.round(x0 + gx.p * 0.8));
-      var ya = Math.round(y0 + gy.p * 0.2), yb = Math.max(ya + 1, Math.round(y0 + gy.p * 0.8));
-      var buckets = {}, bestK = null, bestN = 0;
+      var x0 = xs[cx], x1 = xs[cx + 1], y0 = ys[cy], y1 = ys[cy + 1];
+      // sample the centre 60% of the cell; take the dominant colour, not the average
+      var xa = Math.floor(x0 + (x1 - x0) * 0.2), xb = Math.max(xa + 1, Math.ceil(x0 + (x1 - x0) * 0.8));
+      var ya = Math.floor(y0 + (y1 - y0) * 0.2), yb = Math.max(ya + 1, Math.ceil(y0 + (y1 - y0) * 0.8));
+      var buckets = {}, bestK = null, bestN = 0, opaque = 0, n = 0;
       for (var y = ya; y < yb && y < H; y++) for (var x = xa; x < xb && x < W; x++) {
-        var i = (y * W + x) * 4, k = (d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4) + "," + (d[i + 3] >> 6);
-        var bk = buckets[k] || (buckets[k] = [0, 0, 0, 0, 0]);
-        bk[0] += d[i]; bk[1] += d[i + 1]; bk[2] += d[i + 2]; bk[3] += d[i + 3]; bk[4]++;
-        if (bk[4] > bestN) { bestN = bk[4]; bestK = k; }
+        var i = (y * W + x) * 4; n++;
+        if (d[i + 3] < 128) continue;
+        opaque++;
+        var k = (d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4);
+        var bk = buckets[k] || (buckets[k] = [0, 0, 0, 0]);
+        bk[0] += d[i]; bk[1] += d[i + 1]; bk[2] += d[i + 2]; bk[3]++;
+        if (bk[3] > bestN) { bestN = bk[3]; bestK = k; }
       }
       var o = (cy * cw + cx) * 4, B = buckets[bestK];
-      if (B) { out.data[o] = B[0] / B[4]; out.data[o + 1] = B[1] / B[4]; out.data[o + 2] = B[2] / B[4]; out.data[o + 3] = B[3] / B[4] >= 128 ? 255 : 0; }
+      if (B && opaque * 2 >= n) { out.data[o] = Math.round(B[0] / B[3]); out.data[o + 1] = Math.round(B[1] / B[3]); out.data[o + 2] = Math.round(B[2] / B[3]); out.data[o + 3] = 255; }
     }
     return out;
   }
@@ -189,10 +283,74 @@
     }
     return img;
   }
+  // ---------------- sprite sheet layout + engine files ----------------
+  // union bounding box of opaque pixels over all frames (frames keep their alignment)
+  function sharedTrim(frames) {
+    var x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+    frames.forEach(function (f) { for (var y = 0; y < f.height; y++) for (var x = 0; x < f.width; x++) if (f.data[(y * f.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; } });
+    if (x1 < 0) return null;
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  function layoutSheet(frames, opt) {
+    var cw = 0, ch = 0; frames.forEach(function (r) { cw = Math.max(cw, r.width); ch = Math.max(ch, r.height); });
+    var tr = opt.trim ? sharedTrim(frames) : null, sx = tr ? tr.x : 0, sy = tr ? tr.y : 0;
+    if (tr) { cw = tr.w; ch = tr.h; }
+    var k = opt.scale, pad = opt.padding, n = frames.length;
+    var cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+    var fw = cw * k, fh = ch * k, W = cols * fw + (cols - 1) * pad, H = rows * fh + (rows - 1) * pad;
+    var sheet = new ImageData(W, H), rects = [];
+    frames.forEach(function (r, i) {
+      var ox = (i % cols) * (fw + pad), oy = Math.floor(i / cols) * (fh + pad);
+      for (var y = 0; y < ch; y++) for (var x = 0; x < cw; x++) {
+        var srcx = x + sx, srcy = y + sy; if (srcx >= r.width || srcy >= r.height) continue;
+        var a = (srcy * r.width + srcx) * 4; if (!r.data[a + 3]) continue;
+        for (var yy = 0; yy < k; yy++) for (var xx = 0; xx < k; xx++) { var b = ((oy + y * k + yy) * W + ox + x * k + xx) * 4; sheet.data[b] = r.data[a]; sheet.data[b + 1] = r.data[a + 1]; sheet.data[b + 2] = r.data[a + 2]; sheet.data[b + 3] = r.data[a + 3]; }
+      }
+      rects.push({ x: ox, y: oy, w: fw, h: fh });
+    });
+    return { sheet: sheet, rects: rects, cols: cols, rows: rows, fw: fw, fh: fh, pad: pad };
+  }
+  function asepriteJson(L, base, fps, site) {
+    var dur = Math.round(1000 / fps);
+    return JSON.stringify({
+      frames: L.rects.map(function (r, i) { return { filename: base + "_" + i, frame: { x: r.x, y: r.y, w: r.w, h: r.h }, rotated: false, trimmed: false, spriteSourceSize: { x: 0, y: 0, w: r.w, h: r.h }, sourceSize: { w: r.w, h: r.h }, duration: dur }; }),
+      meta: { app: site, version: "1.0", image: base + ".png", format: "RGBA8888", size: { w: L.sheet.width, h: L.sheet.height }, scale: "1", frameTags: [{ name: "default", from: 0, to: L.rects.length - 1, direction: "forward" }], layers: [], slices: [] }
+    }, null, 2);
+  }
+  function godotTres(L, base, fps) {
+    var s = '[gd_resource type="SpriteFrames" load_steps=' + (L.rects.length + 2) + ' format=3]\n\n[ext_resource type="Texture2D" path="res://' + base + '.png" id="1_sheet"]\n\n';
+    L.rects.forEach(function (r, i) { s += '[sub_resource type="AtlasTexture" id="AtlasTexture_' + i + '"]\natlas = ExtResource("1_sheet")\nregion = Rect2(' + r.x + ", " + r.y + ", " + r.w + ", " + r.h + ")\n\n"; });
+    s += "[resource]\nanimations = [{\n\"frames\": [" + L.rects.map(function (r, i) { return "{\n\"duration\": 1.0,\n\"texture\": SubResource(\"AtlasTexture_" + i + "\")\n}"; }).join(", ") + "],\n\"loop\": true,\n\"name\": &\"default\",\n\"speed\": " + fps.toFixed(1) + "\n}]\n";
+    return s;
+  }
+  function unityTxt(L, base) {
+    return "PixelSnap sprite sheet: " + base + ".png (" + L.sheet.width + "x" + L.sheet.height + ", " + L.rects.length + " frames, " + L.cols + " columns x " + L.rows + " rows)\r\n\r\n" +
+      "Unity import settings (Inspector):\r\n  Texture Type: Sprite (2D and UI)\r\n  Sprite Mode: Multiple\r\n  Filter Mode: Point (no filter)\r\n  Compression: None\r\n\r\n" +
+      "Sprite Editor > Slice:\r\n  Type: Grid By Cell Size\r\n  Pixel Size: X " + L.fw + "  Y " + L.fh + "\r\n  Offset: X 0  Y 0\r\n  Padding: X " + L.pad + "  Y " + L.pad + "\r\n  Keep Empty Rects: on (keeps frame numbering when the last row is not full)\r\n\r\n" +
+      "Frames are ordered left-to-right, top-to-bottom. Unity has no built-in importer for the JSON file; use it with Phaser or an Aseprite-JSON importer.\r\n";
+  }
+  // minimal ZIP writer (stored, no compression)
+  var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var enc = new TextEncoder(), parts = [], central = [], off = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data);
+      var h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      var c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    var csize = central.reduce(function (s, p) { return s + p.length; }, 0);
+    var e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: "application/zip" });
+  }
 
   var sources = []; // ImageData (capped 1024)
   function settings() {
-    return { width: +$("width").value, palette: $("palette").value, ncol: +$("ncol").value, dither: $("dither").value, gridfix: $("gridfix").checked, outline: $("outline").checked, scale: +$("scale").value };
+    return { width: +$("width").value, palette: $("palette").value, ncol: +$("ncol").value, dither: $("dither").value, gridfix: $("gridfix").checked, outline: $("outline").checked, scale: +$("scale").value,
+      padding: +$("padding").value, trim: $("trim").checked, fps: Math.max(1, Math.min(60, +$("fps").value || 10)) };
   }
   function buildPalette(s, smalls) {
     if (s.palette === "none") return null;
@@ -202,15 +360,15 @@
     return PALETTES[s.palette];
   }
   function processAll() {
-    var s = settings(), info = "";
+    var s = settings(), info = "", found = 0;
     var smalls = sources.map(function (src) {
       if (s.gridfix) {
-        var gx = detectAxis(src, src.width, src.height, false), gy = detectAxis(src, src.width, src.height, true);
-        if (gx && gy) { info = "偵測到像素格約 " + gx.p.toFixed(2) + " × " + gy.p.toFixed(2) + " px"; return gridResample(src, src.width, src.height, gx, gy); }
-        info = "沒有偵測到明顯的像素網格，改用一般縮放";
+        var g = detectGrid(src);
+        if (g) { found++; info = T("Pixel grid found: about ", "偵測到像素格約 ") + g.x.p.toFixed(2) + " × " + g.y.p.toFixed(2) + " px"; return gridResample(src, src.width, src.height, g.x, g.y); }
       }
       return boxDown(src, Math.min(s.width, src.width));
     });
+    if (s.gridfix && found < sources.length) info = (found ? info + " · " : "") + T("No clear pixel grid in ", "沒有偵測到明顯像素網格：") + (sources.length - found) + T(" image(s); used normal downscaling at the width below.", " 張，已改用下方寬度一般縮放。");
     $("gridinfo").textContent = s.gridfix ? info : "";
     var pal = buildPalette(s, smalls);
     return smalls.map(function (im) { quantize(im, pal, s.dither); if (s.outline) outline(im, pal); return im; });
@@ -222,39 +380,48 @@
     results = processAll();
     var r = results[0], out = $("out");
     out.width = r.width; out.height = r.height; out.getContext("2d").putImageData(r, 0, 0);
-    $("dim").textContent = r.width + "×" + r.height + (results.length > 1 ? "，共 " + results.length + " 張影格" : "");
+    $("dim").textContent = r.width + "×" + r.height + (results.length > 1 ? T(", " + results.length + " frames", "，共 " + results.length + " 張影格") : "");
     var fr = $("frames"); fr.innerHTML = "";
     if (results.length > 1) results.forEach(function (im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); fr.appendChild(c); });
-    $("export").textContent = results.length > 1 ? "匯出精靈圖 PNG＋JSON" : "匯出 PNG";
+    $("sheetOpts").hidden = results.length < 2;
+    $("export").textContent = results.length > 1 ? T("Export sprite sheet ZIP", "匯出精靈圖 ZIP") : T("Export PNG", "匯出 PNG");
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(render, 60); }
 
   function loadFiles(files) {
     files = [].slice.call(files).filter(function (f) { return /^image\//.test(f.type); }).slice(0, 256);
     if (!files.length) return;
+    msg(T("Loading…", "讀取中…"));
     Promise.all(files.map(function (f) { return createImageBitmap(f); })).then(function (bmps) {
       sources = bmps.map(function (b) { return toImageData(b, 1024); });
       var src = $("src"); src.width = sources[0].width; src.height = sources[0].height; src.getContext("2d").putImageData(sources[0], 0, 0);
       $("export").disabled = false; msg(""); render();
-    }).catch(function () { msg("無法讀取這個圖片檔"); });
+    }).catch(function () { msg(T("Could not read this image file.", "無法讀取這個圖片檔")); });
   }
 
   function msg(t) { $("msg").textContent = t; }
   function refreshStatus() {
     return api("/api/status").then(function (j) {
-      status = j;
-      if (j.plan === "pro") { $("plan").innerHTML = "方案：<b>Pro</b>" + (j.expires_at ? "（到 " + j.expires_at.slice(0, 10) + "）" : "（永久）"); }
+      var manage = ' · <a href="' + (ZH ? "/zh-tw/license" : "/license") + '">' + T("Manage / lost key", "管理／找回授權碼") + "</a>";
+      if (j.plan === "pro") { $("plan").innerHTML = T("Plan: <b>Pro</b>", "方案：<b>Pro</b>") + (j.expires_at ? T(" (until ", "（到 ") + j.expires_at.slice(0, 10) + T(")", "）") : "") + manage; }
       else {
-        if (license) { msg("授權碼無效或已過期，已改回免費版"); }
-        $("plan").innerHTML = "方案：免費 · 今日剩 <b>" + j.remaining + "</b> 次匯出 · <a href=\"/pricing\">升級 Pro</a>";
+        if (j.shared) msg(T("This key was used on too many browsers today; Pro is paused on this browser until tomorrow.", "這組授權碼今天在太多瀏覽器使用，這個瀏覽器的 Pro 暫停到明天。"));
+        else if (license) msg(T("License key invalid or expired; you are on the free plan.", "授權碼無效或已過期，已改回免費版"));
+        $("plan").innerHTML = T("Plan: Free · <b>" + j.remaining + "</b> exports left today", "方案：免費 · 今日剩 <b>" + j.remaining + "</b> 次匯出") +
+          (j.resetAt ? '<br><small>' + T("Resets ", "重置時間：") + fmtTime(j.resetAt) + T(" (your time)", "（你的時區）") + "</small>" : "") +
+          ' · <a href="' + (ZH ? "/zh-tw/pricing" : "/pricing") + '">' + T("Upgrade", "升級 Pro") + "</a>";
       }
-    }).catch(function () { $("plan").textContent = "無法連線到伺服器"; });
+    }).catch(function () { $("plan").textContent = T("Cannot reach the server.", "無法連線到伺服器"); });
   }
 
   function download(blob, name) { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
   function scaled(im, k) { var c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; var x = c.getContext("2d"); var t = document.createElement("canvas"); t.width = im.width; t.height = im.height; t.getContext("2d").putImageData(im, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, c.width, c.height); return c; }
+  function toCanvas(im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); return c; }
+  function pngBytes(canvas) { return new Promise(function (res) { canvas.toBlob(function (b) { b.arrayBuffer().then(function (ab) { res(new Uint8Array(ab)); }); }, "image/png"); }); }
 
-  var PRO_NAMES = { width: "寬度超過 64 px", scale: "放大超過 ×4", spritesheet: "精靈圖批次", palette: "這個調色盤", dither: "Floyd–Steinberg 抖色", gridfix: "AI 網格修復匯出" };
+  var PRO_NAMES = ZH
+    ? { width: "寬度超過 64 px", scale: "放大超過 ×4", spritesheet: "精靈圖批次", palette: "這個調色盤", dither: "Floyd–Steinberg 抖色" }
+    : { width: "width over 64 px", scale: "upscale over ×4", spritesheet: "sprite sheet batch", palette: "this palette", dither: "Floyd–Steinberg dithering" };
   $("export").addEventListener("click", function () {
     if (!results.length) return;
     var s = settings();
@@ -262,26 +429,25 @@
     $("export").disabled = true;
     api("/api/export", { method: "POST", body: JSON.stringify({ width: maxW, scale: s.scale, palette: s.palette, dither: s.dither, gridfix: s.gridfix, kind: results.length > 1 ? "sheet" : "single", frames: results.length }) })
       .then(function (j) {
-        if (j._status === 402) { msg("需要 Pro：" + (j.features || []).map(function (f) { return PRO_NAMES[f] || f; }).join("、") + "。可在免費設定下匯出，或升級 Pro。"); return; }
-        if (j._status === 429) { msg("今天的 " + j.limit + " 次免費匯出已用完，明天再來或升級 Pro。"); refreshStatus(); return; }
-        if (!j.ok) { msg("匯出失敗，請稍後再試"); return; }
-        var k = s.scale;
-        if (results.length === 1) { scaled(results[0], k).toBlob(function (b) { download(b, "pixelsnap.png"); }); }
+        if (j._status === 402) { msg(T("Pro needed for: ", "需要 Pro：") + (j.features || []).map(function (f) { return PRO_NAMES[f] || f; }).join(T(", ", "、")) + T(". Change the settings to export for free, or upgrade.", "。可改用免費設定匯出，或升級 Pro。")); return; }
+        if (j._status === 429) { msg(T("You used today's " + j.limit + " free exports. Resets " + fmtTime(j.resetAt) + ".", "今天的 " + j.limit + " 次免費匯出已用完，重置時間 " + fmtTime(j.resetAt) + "。")); refreshStatus(); return; }
+        if (j._status === 403) { msg(T("This key was used on too many browsers today.", "這組授權碼今天在太多瀏覽器使用。")); return; }
+        if (!j.ok) { msg(T("Export failed, please try again.", "匯出失敗，請稍後再試")); return; }
+        var k = s.scale, done;
+        if (results.length === 1) { done = new Promise(function (res) { scaled(results[0], k).toBlob(function (b) { download(b, "pixelsnap.png"); res(); }); }); }
         else {
-          var cw = 0, ch = 0; results.forEach(function (r) { cw = Math.max(cw, r.width); ch = Math.max(ch, r.height); });
-          var cols = Math.ceil(Math.sqrt(results.length)), rows = Math.ceil(results.length / cols);
-          var sheet = new ImageData(cw * cols, ch * rows), frames = [];
-          results.forEach(function (r, n) {
-            var ox = (n % cols) * cw, oy = Math.floor(n / cols) * ch;
-            for (var y = 0; y < r.height; y++) for (var x = 0; x < r.width; x++) { var a = (y * r.width + x) * 4, b = ((oy + y) * sheet.width + ox + x) * 4; for (var c = 0; c < 4; c++) sheet.data[b + c] = r.data[a + c]; }
-            frames.push({ name: "frame_" + n, x: ox * k, y: oy * k, w: r.width * k, h: r.height * k });
+          var base = "pixelsnap_sheet", L = layoutSheet(results, { scale: k, padding: s.padding, trim: s.trim });
+          done = pngBytes(toCanvas(L.sheet)).then(function (png) {
+            download(zip([
+              { name: base + ".png", data: png },
+              { name: base + ".json", data: asepriteJson(L, base, s.fps, location.origin) },
+              { name: base + ".tres", data: godotTres(L, base, s.fps) },
+              { name: "IMPORT-UNITY.txt", data: unityTxt(L, base) }
+            ]), base + ".zip");
           });
-          scaled(sheet, k).toBlob(function (b) { download(b, "spritesheet.png"); });
-          download(new Blob([JSON.stringify({ image: "spritesheet.png", frameWidth: cw * k, frameHeight: ch * k, columns: cols, rows: rows, frames: frames }, null, 2)], { type: "application/json" }), "spritesheet.json");
         }
-        msg(j.plan === "pro" ? "已匯出" : "已匯出，今日還剩 " + j.remaining + " 次");
-        refreshStatus();
-      }).catch(function () { msg("匯出失敗，請檢查網路"); })
+        return done.then(function () { msg(j.plan === "pro" ? T("Exported.", "已匯出") : T("Exported. " + j.remaining + " left today.", "已匯出，今日還剩 " + j.remaining + " 次")); refreshStatus(); });
+      }).catch(function () { msg(T("Export failed, check your connection.", "匯出失敗，請檢查網路")); })
       .then(function () { $("export").disabled = false; });
   });
 
@@ -294,12 +460,15 @@
   drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); loadFiles(e.dataTransfer.files); });
   document.addEventListener("paste", function (e) { var f = [].slice.call(e.clipboardData.items).filter(function (i) { return i.kind === "file"; }).map(function (i) { return i.getAsFile(); }); if (f.length) loadFiles(f); });
   $("act").addEventListener("click", function () {
-    var k = $("lic").value.trim().toUpperCase();
-    fetch("/api/license/activate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: k }) }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.ok) { license = k; localStorage.setItem(LS_KEY, k); msg("Pro 已啟用"); $("lic").value = ""; refreshStatus(); }
-      else msg("授權碼無效或已過期");
-    });
+    var k = $("lic").value.trim();
+    if (/^ps-/i.test(k)) k = k.toUpperCase();
+    api("/api/license/activate", { method: "POST", body: JSON.stringify({ key: k }) }).then(function (j) {
+      if (j.ok) { license = k; store.set(LS_KEY, k); msg(T("Pro activated.", "Pro 已啟用")); $("lic").value = ""; refreshStatus(); }
+      else if (j._status === 403) msg(T("This key was used on too many browsers today.", "這組授權碼今天在太多瀏覽器使用。"));
+      else msg(T("License key invalid or expired.", "授權碼無效或已過期"));
+    }).catch(function () { msg(T("Cannot reach the server.", "無法連線到伺服器")); });
   });
-  $("deact").addEventListener("click", function () { license = ""; localStorage.removeItem(LS_KEY); msg("已移除授權碼"); refreshStatus(); });
+  $("deact").addEventListener("click", function () { license = ""; store.del(LS_KEY); msg(T("License key removed.", "已移除授權碼")); refreshStatus(); });
+  if (window.__PIXELSNAP_TEST__) window.__PIXELSNAP_TEST__({ detectGrid: detectGrid, layoutSheet: layoutSheet, zip: zip });
   refreshStatus();
 })();

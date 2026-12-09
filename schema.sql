@@ -22,3 +22,18 @@ CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   received_at TEXT NOT NULL
 );
+-- Polar (or other provider) license keys validated against the provider API; cache only, keyed by SHA-256 of the key
+CREATE TABLE IF NOT EXISTS ext_licenses (
+  key_hash TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL,
+  expires_at TEXT,
+  checked_at TEXT NOT NULL
+);
+-- which (hashed) browsers used a license key on a given day, for the anti-sharing limit
+CREATE TABLE IF NOT EXISTS license_devices (
+  key_hash TEXT NOT NULL,
+  day TEXT NOT NULL,
+  device_hash TEXT NOT NULL,
+  PRIMARY KEY (key_hash, day, device_hash)
+);

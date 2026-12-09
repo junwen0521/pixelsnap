@@ -4,9 +4,12 @@
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "test": "node tests/webhook.test.mjs && node tests/core.test.js 10.6 3 20"
+    "test": "node tests/core.test.js && node tests/api.test.mjs && node tests/webhook.test.mjs",
+    "test:real": "node tests/real-images.test.mjs",
+    "test:ui": "node tests/ui.test.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.0.0",
+    "puppeteer-core": "^26.1.0"
   }
 }

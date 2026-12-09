@@ -1,151 +1,226 @@
-// PixelSnap page templates. (c) 2026 張俊文, MIT License.
+// PixelSnap page templates (English + 繁體中文). (c) 2026 張俊文, MIT License.
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-function layout(o, title, desc, path, body, extraHead) {
-  const url = o.origin + (path === "/" ? "/" : path);
-  return '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8">' +
+// English lives at the root (main market, x-default); Traditional Chinese under /zh-tw.
+export const PUBLIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/license", "/privacy", "/terms"];
+export const localPath = (lang, p) => (lang === "zh" ? "/zh-tw" + (p === "/" ? "" : p) : p);
+const t = (o, en, zh) => (o.lang === "zh" ? zh : en);
+const href = (o, p) => localPath(o.lang, p);
+const UPDATED = "2026-12-10";
+
+function layout(o, path, title, desc, body, extraHead) {
+  const url = o.origin + href(o, path);
+  const other = o.lang === "zh" ? "en" : "zh";
+  const alt = (l) => o.origin + localPath(l, path);
+  const noindex = /noindex/.test(extraHead || "");
+  return '<!doctype html><html lang="' + (o.lang === "zh" ? "zh-Hant-TW" : "en") + '"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<title>" + esc(title) + "</title>" +
     '<meta name="description" content="' + esc(desc) + '">' +
     '<link rel="canonical" href="' + esc(url) + '">' +
+    (noindex ? "" : '<link rel="alternate" hreflang="en" href="' + esc(alt("en")) + '"><link rel="alternate" hreflang="zh-Hant-TW" href="' + esc(alt("zh")) + '"><link rel="alternate" hreflang="x-default" href="' + esc(alt("en")) + '">') +
     '<meta property="og:type" content="website"><meta property="og:title" content="' + esc(title) + '">' +
     '<meta property="og:description" content="' + esc(desc) + '"><meta property="og:url" content="' + esc(url) + '">' +
-    '<meta name="twitter:card" content="summary">' +
+    '<meta property="og:locale" content="' + (o.lang === "zh" ? "zh_TW" : "en_US") + '"><meta name="twitter:card" content="summary">' +
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css">' +
-    (extraHead || "") + "</head><body>" +
-    '<header class="nav"><a class="brand" href="/">▦ PixelSnap</a><nav>' +
-    '<a href="/app">開始轉換</a><a href="/ai-pixel-art-fix">AI 像素圖修復</a><a href="/pricing">定價</a></nav></header>' +
+    (extraHead || "") + '</head><body data-page="' + esc(path) + '">' +
+    '<header class="nav"><a class="brand" href="' + href(o, "/") + '">▦ PixelSnap</a><nav>' +
+    '<a href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始轉換") + "</a>" +
+    '<a href="' + href(o, "/ai-pixel-art-fix") + '">' + t(o, "Fix AI pixel art", "AI 像素圖修復") + "</a>" +
+    '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a>" +
+    '<a class="lang" data-lang="' + other + '" href="' + localPath(other, path) + '" hreflang="' + (other === "zh" ? "zh-Hant-TW" : "en") + '">' + (other === "zh" ? "中文" : "English") + "</a></nav></header>" +
     "<main>" + body + "</main>" +
-    '<footer><p>© 2026 PixelSnap · <a href="/pricing">定價</a> · <a href="/privacy">隱私權政策</a> · <a href="/terms">服務條款</a></p>' +
-    "<p>圖片全程在你的瀏覽器內處理，不會上傳到伺服器。</p></footer></body></html>";
+    "<footer><p>© 2026 PixelSnap · " +
+    '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a> · " +
+    '<a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "Engine export", "引擎匯出") + "</a> · " +
+    '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a> · " +
+    '<a href="' + href(o, "/privacy") + '">' + t(o, "Privacy", "隱私權政策") + "</a> · " +
+    '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a></p>" +
+    "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
+    " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
+    '<script src="/static/app.js" defer><\/script></body></html>';
 }
 
 const ldApp = (o) => '<script type="application/ld+json">' + JSON.stringify({
-  "@context": "https://schema.org", "@type": "WebApplication", name: "PixelSnap", url: o.origin + "/",
-  applicationCategory: "DesignApplication", operatingSystem: "Any (browser)", inLanguage: "zh-TW",
-  offers: [{ "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" }, { "@type": "Offer", price: "4", priceCurrency: "USD", name: "Pro（月繳）" }],
+  "@context": "https://schema.org", "@type": "WebApplication", name: "PixelSnap", url: o.origin + href(o, "/"),
+  applicationCategory: "DesignApplication", operatingSystem: "Any (browser)", inLanguage: o.lang === "zh" ? "zh-TW" : "en",
+  offers: [{ "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" }, { "@type": "Offer", price: "4", priceCurrency: "USD", name: "Pro (monthly)" }, { "@type": "Offer", price: "29", priceCurrency: "USD", name: "Pro (yearly)" }],
 }) + "<\/script>";
 
+const resetNote = (o) => t(o, "resets 00:00 UTC (08:00 Taiwan time)", "每天 00:00 UTC（台灣時間早上 8:00）重置");
+
+function planTable(o) {
+  const row = (a, b, c) => "<tr><td>" + a + "</td><td>" + b + "</td><td>" + c + "</td></tr>";
+  return '<table class="cmp"><tr><th></th><th>' + t(o, "Free", "免費") + "</th><th>Pro</th></tr>" +
+    row(t(o, "Exports per day", "每日匯出次數"), o.freeDaily + t(o, " per browser (" + resetNote(o) + ")", " 次／每個瀏覽器（" + resetNote(o) + "）"), t(o, "Unlimited", "無限")) +
+    row(t(o, "Output width", "輸出寬度"), t(o, "up to 64 px", "最大 64 px"), t(o, "up to 256 px", "最大 256 px")) +
+    row(t(o, "Export upscale", "放大倍率"), "×1–×4", "×1–×16") +
+    row(t(o, "AI pixel art grid fix", "AI 像素圖網格修復"), t(o, "✔ (output up to 64 px)", "✔（輸出 64 px 以內）"), t(o, "✔ up to 256 px", "✔ 最大 256 px")) +
+    row(t(o, "Palettes", "調色盤"), t(o, "Auto 8, PICO-8, Game Boy", "自動 8 色、PICO-8、Game Boy"), t(o, "All + custom HEX + auto 2–64 colours", "全部＋自訂 HEX＋自動 2–64 色")) +
+    row(t(o, "Dithering", "抖色"), t(o, "None, Bayer", "無、Bayer"), "+ Floyd–Steinberg") +
+    row(t(o, "Batch sprite sheet + Aseprite JSON + Godot .tres", "精靈圖批次＋Aseprite JSON＋Godot .tres"), "—", "✔") + "</table>";
+}
+
 function home(o) {
-  return layout(o, "PixelSnap｜圖片轉像素圖、AI 像素圖修復、精靈圖批次轉換",
-    "把照片、插畫或 AI 生成的「假像素圖」轉成乾淨、對齊網格、限定調色盤的遊戲用像素素材。支援 PICO-8、Game Boy、NES 調色盤、抖色、精靈圖批次轉換。瀏覽器內處理，不上傳。", "/",
-    '<section class="hero"><h1>把任何圖片變成<span class="hl">可以直接放進遊戲</span>的像素素材</h1>' +
-    "<p>PixelSnap 專為獨立遊戲開發者設計：自動偵測 AI 像素圖的真實網格、清掉模糊的「混像素」、統一調色盤，再一次輸出整張精靈圖（sprite sheet）和座標 JSON。</p>" +
-    '<p><a class="btn" href="/app">免費開始轉換</a> <a class="btn ghost" href="/pricing">看 Pro 功能</a></p></section>' +
+  return layout(o, "/", t(o, "PixelSnap – Fix AI pixel art, convert images to pixel art, export sprite sheets", "PixelSnap｜AI 像素圖修復、圖片轉像素圖、精靈圖匯出"),
+    t(o, "Snap AI-generated 'fake' pixel art back onto a clean grid, limit it to a palette (PICO-8, Game Boy, NES, Endesga 32) and export sprite sheets with Aseprite JSON and Godot 4 SpriteFrames. Runs in your browser, nothing is uploaded.",
+      "把 AI 生成的「假像素圖」吸附回乾淨網格、套用固定調色盤（PICO-8、Game Boy、NES、Endesga 32），並匯出附 Aseprite JSON 與 Godot 4 SpriteFrames 的精靈圖。瀏覽器內處理，不上傳。"),
+    '<section class="hero"><h1>' + t(o, 'Turn AI "pixel art" into <span class="hl">real, game-ready</span> pixel art', '把 AI「像素風」圖片變成<span class="hl">真正能放進遊戲</span>的像素素材') + "</h1>" +
+    "<p>" + t(o, "PixelSnap finds the real pixel grid in AI images (cells that are 12.6 px wide, drifting, JPEG-noisy), rebuilds the image one colour per cell, locks it to a palette and packs animation frames into a sprite sheet your engine can load.",
+      "PixelSnap 會找出 AI 圖裡真正的像素格（例如寬 12.6 px、位置飄移、帶 JPEG 雜訊），每格只留一個顏色、統一調色盤，再把動畫影格排成引擎能讀的精靈圖。") + "</p>" +
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Try it free", "免費開始轉換") + '</a> <a class="btn ghost" href="' + href(o, "/pricing") + '">' + t(o, "See Pro", "看 Pro 功能") + "</a></p></section>" +
     '<section class="grid3">' +
-    "<div class=card><h3>🧩 AI 像素圖修復</h3><p>PixelLab、Midjourney 產出的像素風圖常常不在網格上、邊緣糊成一團。PixelSnap 會自動找出真正的像素大小，把每一格吸附成單一顏色。</p></div>" +
-    "<div class=card><h3>🎨 限定調色盤</h3><p>內建 PICO-8、Game Boy、NES、Endesga 32 等經典調色盤，或貼上自己的 HEX 色票，讓整套素材顏色一致。</p></div>" +
-    "<div class=card><h3>🗂️ 精靈圖批次轉換</h3><p>一次丟進多張動畫影格，用同一組調色盤轉換、自動排成 sprite sheet，附 Unity / Godot 可讀的影格座標 JSON。</p></div>" +
+    "<div class=card><h3>🧩 " + t(o, "AI pixel art grid fix", "AI 像素圖網格修復") + "</h3><p>" + t(o, "Detects the true cell size and phase on both axes, snaps every grid line to the nearest real edge, and keeps the dominant colour of each cell instead of a muddy average.", "自動偵測兩個方向真正的格子大小與位置，把每條格線吸附到實際邊緣，每格取主色而不是平均色，邊緣不會變髒。") + "</p></div>" +
+    "<div class=card><h3>🎨 " + t(o, "Palette lock", "限定調色盤") + "</h3><p>" + t(o, "PICO-8, Game Boy, NES, CGA, Endesga 32, your own HEX list, or a deterministic auto palette (same image = same colours every time).", "PICO-8、Game Boy、NES、CGA、Endesga 32、自訂 HEX，或固定結果的自動調色盤（同一張圖每次顏色一樣）。") + "</p></div>" +
+    "<div class=card><h3>🗂️ " + t(o, "Sprite sheets for your engine", "可直接匯入引擎的精靈圖") + "</h3><p>" + t(o, "Batch-convert frames with one shared palette, optional padding and trim, and download a ZIP with the PNG, an Aseprite-format JSON (Phaser, Godot/Unity importers), a Godot 4 SpriteFrames .tres and Unity Sprite Editor slice settings.", "多張影格共用同一組調色盤，可設定 padding 與裁切透明邊，下載 ZIP：PNG、Aseprite 格式 JSON（Phaser 及 Godot／Unity 匯入外掛可讀）、Godot 4 SpriteFrames .tres，以及 Unity Sprite Editor 切圖設定。") + ' <a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "How to import", "匯入說明") + "</a></p></div>" +
     "</section>" +
-    '<section class="card"><h2>免費版 vs Pro</h2><table class="cmp"><tr><th></th><th>免費</th><th>Pro</th></tr>' +
-    "<tr><td>每日匯出次數</td><td>" + o.freeDaily + " 次</td><td>無限</td></tr>" +
-    "<tr><td>輸出寬度</td><td>最大 64 px</td><td>最大 256 px</td></tr>" +
-    "<tr><td>放大倍率</td><td>×1–×4</td><td>×1–×16</td></tr>" +
-    "<tr><td>調色盤</td><td>自動 8 色、PICO-8、Game Boy</td><td>全部＋自訂 HEX＋自動最多 64 色</td></tr>" +
-    "<tr><td>抖色</td><td>無、Bayer</td><td>＋Floyd–Steinberg</td></tr>" +
-    "<tr><td>AI 像素圖網格修復</td><td>可預覽</td><td>可匯出</td></tr>" +
-    "<tr><td>精靈圖批次＋JSON</td><td>—</td><td>✔</td></tr></table></section>" +
-    '<section class="card faq"><h2>常見問題</h2>' +
-    "<h3>圖片會被上傳嗎？</h3><p>不會。所有影像處理都在你的瀏覽器裡完成，伺服器只記錄匯出次數（用不可還原的雜湊值）。</p>" +
-    "<h3>轉出來的圖可以商用嗎？</h3><p>可以。輸出的圖片版權屬於你（前提是原圖你有權使用）。</p>" +
-    "<h3>跟一般「圖片轉像素」網站差在哪？</h3><p>一般工具只是縮小再放大。PixelSnap 針對遊戲素材：網格對齊、統一調色盤、批次精靈圖與座標檔。</p></section>",
+    '<section class="card"><h2>' + t(o, "Free vs Pro", "免費版 vs Pro") + "</h2>" + planTable(o) + "</section>" +
+    '<section class="card faq"><h2>' + t(o, "FAQ", "常見問題") + "</h2>" +
+    "<h3>" + t(o, "Are my images uploaded?", "圖片會被上傳嗎？") + "</h3><p>" + t(o, "No. All image processing happens in your browser. The server only counts exports (with irreversible hashes).", "不會。所有影像處理都在瀏覽器裡完成，伺服器只記錄匯出次數（不可還原的雜湊值）。") + "</p>" +
+    "<h3>" + t(o, "Can I use the output commercially?", "轉出來的圖可以商用嗎？") + "</h3><p>" + t(o, "Yes, the output is yours, provided you have the rights to the input image.", "可以，輸出屬於你（前提是原圖你有權使用）。") + "</p>" +
+    "<h3>" + t(o, "Which engines can read the export?", "匯出檔哪些引擎能用？") + "</h3><p>" + t(o, "Godot 4 loads the .tres SpriteFrames directly. The JSON uses Aseprite's array format, which Phaser and many Godot/Unity importer plugins read. Unity has no built-in JSON importer, so we give you the exact Sprite Editor grid-slice settings instead.", "Godot 4 可直接載入 .tres SpriteFrames。JSON 採 Aseprite 陣列格式，Phaser 與許多 Godot／Unity 匯入外掛都能讀。Unity 本身沒有內建 JSON 匯入，所以我們附上 Sprite Editor 的切圖設定。") + "</p></section>",
     ldApp(o));
 }
 
 function app(o) {
-  return layout(o, "線上圖片轉像素圖工具｜PixelSnap", "上傳圖片，選擇像素寬度、調色盤和抖色，即時預覽並匯出 PNG。支援 AI 像素圖網格修復與精靈圖批次轉換。", "/app",
-    '<h1 class="sr">圖片轉像素圖</h1><div class="app">' +
+  return layout(o, "/app", t(o, "Image to pixel art & AI pixel art fixer – online tool | PixelSnap", "線上圖片轉像素圖、AI 像素圖修復工具｜PixelSnap"),
+    t(o, "Upload an image, pick pixel width, palette and dithering, preview instantly and export PNG or a sprite sheet ZIP. Includes AI pixel art grid repair.", "上傳圖片，選擇像素寬度、調色盤與抖色，即時預覽並匯出 PNG 或精靈圖 ZIP，含 AI 像素圖網格修復。"), '<h1 class="sr">' + t(o, "Image to pixel art", "圖片轉像素圖") + '</h1><div class="app">' +
     '<aside class="panel">' +
-    '<div class="plan" id="plan">讀取方案中…</div>' +
-    '<label class="drop" id="drop"><input type="file" id="file" accept="image/*" multiple><span>點此選擇圖片、拖曳進來，或 Ctrl+V 貼上<br><small>選多張＝精靈圖批次（Pro）</small></span></label>' +
-    '<label>像素寬度 <b id="wv">48</b> px<input type="range" id="width" min="8" max="256" value="48"></label>' +
-    '<label><input type="checkbox" id="gridfix"> AI 像素圖網格修復 <span class="pro">Pro 匯出</span></label>' +
+    '<div class="plan" id="plan">' + t(o, "Loading plan…", "讀取方案中…") + "</div>" +
+    '<label class="drop" id="drop"><input type="file" id="file" accept="image/*" multiple><span>' + t(o, "Click to choose images, drop them here, or paste (Ctrl+V)", "點此選擇圖片、拖曳進來，或 Ctrl+V 貼上") + "<br><small>" + t(o, "Several files = sprite sheet batch (Pro)", "選多張＝精靈圖批次（Pro）") + "</small></span></label>" +
+    '<label><input type="checkbox" id="gridfix"> ' + t(o, "AI pixel art grid fix", "AI 像素圖網格修復") + "</label>" +
     '<p class="hint" id="gridinfo"></p>' +
-    '<label>調色盤<select id="palette">' +
-    '<option value="auto8">自動 8 色</option><option value="pico8">PICO-8（16 色）</option><option value="gameboy">Game Boy（4 色）</option>' +
-    '<option value="nes">NES（55 色）· Pro</option><option value="endesga32">Endesga 32 · Pro</option><option value="cga">CGA（16 色）· Pro</option>' +
-    '<option value="autoN">自動 N 色 · Pro</option><option value="custom">自訂 HEX · Pro</option><option value="none">不限色 · Pro</option></select></label>' +
-    '<label id="ncolWrap" hidden>自動色數 <b id="nv">16</b><input type="range" id="ncol" min="2" max="64" value="16"></label>' +
-    '<label id="customWrap" hidden>自訂色票（HEX，以空白或逗號分隔）<textarea id="custom" rows="3" placeholder="#000000 #ffffff #ff004d"></textarea></label>' +
-    '<label>抖色<select id="dither"><option value="none">無</option><option value="bayer">Bayer 4×4</option><option value="floyd">Floyd–Steinberg · Pro</option></select></label>' +
-    '<label><input type="checkbox" id="outline"> 外框描邊（透明背景時）</label>' +
-    '<label>匯出放大 ×<b id="sv">4</b><input type="range" id="scale" min="1" max="16" value="4"></label>' +
-    '<button class="btn" id="export" disabled>匯出 PNG</button>' +
+    '<label id="widthWrap"><span>' + t(o, "Pixel width", "像素寬度") + ' <b id="wv">48</b> px</span><input type="range" id="width" min="8" max="256" value="48"></label>' +
+    "<label>" + t(o, "Palette", "調色盤") + '<select id="palette">' +
+    '<option value="auto8">' + t(o, "Auto 8 colours", "自動 8 色") + '</option><option value="pico8">PICO-8 (16)</option><option value="gameboy">Game Boy (4)</option>' +
+    '<option value="nes">NES (55) · Pro</option><option value="endesga32">Endesga 32 · Pro</option><option value="cga">CGA (16) · Pro</option>' +
+    '<option value="autoN">' + t(o, "Auto N colours", "自動 N 色") + ' · Pro</option><option value="custom">' + t(o, "Custom HEX", "自訂 HEX") + ' · Pro</option><option value="none">' + t(o, "Unlimited colours", "不限色") + " · Pro</option></select></label>" +
+    '<label id="ncolWrap" hidden><span>' + t(o, "Colours", "自動色數") + ' <b id="nv">16</b></span><input type="range" id="ncol" min="2" max="64" value="16"></label>' +
+    '<label id="customWrap" hidden>' + t(o, "Custom palette (HEX, separated by spaces or commas)", "自訂色票（HEX，以空白或逗號分隔）") + '<textarea id="custom" rows="3" placeholder="#000000 #ffffff #ff004d"></textarea></label>' +
+    "<label>" + t(o, "Dithering", "抖色") + '<select id="dither"><option value="none">' + t(o, "None", "無") + '</option><option value="bayer">Bayer 4×4</option><option value="floyd">Floyd–Steinberg · Pro</option></select></label>' +
+    '<label><input type="checkbox" id="outline"> ' + t(o, "Outline (transparent background)", "外框描邊（透明背景時）") + "</label>" +
+    '<label><span>' + t(o, "Export upscale", "匯出放大") + ' ×<b id="sv">4</b></span><input type="range" id="scale" min="1" max="16" value="4"></label>' +
+    '<fieldset id="sheetOpts" hidden><legend>' + t(o, "Sprite sheet", "精靈圖") + "</legend>" +
+    "<label>" + t(o, "Padding between frames", "影格間距 padding") + '<select id="padding"><option value="0">0 px</option><option value="1">1 px</option><option value="2" selected>2 px</option><option value="4">4 px</option></select></label>' +
+    '<label><input type="checkbox" id="trim" checked> ' + t(o, "Trim shared transparent border", "裁掉所有影格共同的透明邊") + "</label>" +
+    '<label>' + t(o, "Animation FPS (Godot / Aseprite JSON)", "動畫 FPS（Godot／Aseprite JSON）") + '<input type="number" id="fps" min="1" max="60" value="10"></label></fieldset>' +
+    '<button class="btn" id="export" disabled>' + t(o, "Export PNG", "匯出 PNG") + "</button>" +
     '<p class="msg" id="msg" role="status"></p>' +
-    '<details><summary>輸入 Pro 授權碼</summary><input id="lic" placeholder="PS-XXXX-XXXX-XXXX-XXXX" autocomplete="off"><button class="btn small" id="act">啟用</button> <button class="btn small ghost" id="deact">移除</button></details>' +
+    "<details><summary>" + t(o, "Enter Pro license key", "輸入 Pro 授權碼") + '</summary><input id="lic" placeholder="' + t(o, "License key", "授權碼") + '" autocomplete="off"><button class="btn small" id="act">' + t(o, "Activate", "啟用") + '</button> <button class="btn small ghost" id="deact">' + t(o, "Remove", "移除") + "</button>" +
+    '<p class="hint"><a href="' + href(o, "/license") + '">' + t(o, "Lost your key or want to cancel?", "找不到授權碼或想取消訂閱？") + "</a></p></details>" +
     "</aside>" +
-    '<section class="stage"><div class="view"><h2>原圖</h2><canvas id="src"></canvas></div><div class="view"><h2>像素結果 <small id="dim"></small></h2><canvas id="out"></canvas></div>' +
-    '<div id="frames" class="frames"></div></section></div>' +
-    '<script src="/static/app.js" defer><\/script>');
+    '<section class="stage"><div class="view"><h2>' + t(o, "Original", "原圖") + '</h2><canvas id="src"></canvas></div><div class="view"><h2>' + t(o, "Pixel result", "像素結果") + ' <small id="dim"></small></h2><canvas id="out"></canvas></div>' +
+    '<div id="frames" class="frames"></div></section></div>');
 }
 
 function pricing(o) {
   const c = o.checkout || {};
   const btn = (plan, label) => c.provider && c[plan]
     ? '<button class="btn buy" data-plan="' + plan + '">' + label + "</button>"
-    : '<button class="btn" disabled>即將開放</button>';
-  return layout(o, "定價｜PixelSnap Pro", "PixelSnap 免費版每日 " + o.freeDaily + " 次匯出；Pro 月繳 US$4 或年繳 US$29，解鎖無限匯出、256px、全部調色盤、AI 網格修復與精靈圖批次。", "/pricing",
-    '<h1>定價</h1><div class="grid3">' +
-    '<div class="card price"><h2>免費</h2><p class="amt">US$0</p><ul><li>每日 ' + o.freeDaily + " 次匯出</li><li>最大 64 px、×4 放大</li><li>自動 8 色、PICO-8、Game Boy</li><li>Bayer 抖色</li></ul><a class=\"btn ghost\" href=\"/app\">開始使用</a></div>" +
-    '<div class="card price hot"><h2>Pro 月繳</h2><p class="amt">US$4<small>/月</small></p><ul><li>無限匯出</li><li>最大 256 px、×16 放大</li><li>全部調色盤＋自訂 HEX＋自動 64 色</li><li>Floyd–Steinberg 抖色</li><li>AI 像素圖網格修復</li><li>精靈圖批次＋座標 JSON</li></ul>' + btn("monthly", "訂閱月繳") + "</div>" +
-    '<div class="card price"><h2>Pro 年繳</h2><p class="amt">US$29<small>/年</small></p><ul><li>Pro 全部功能</li><li>約省 40%</li></ul>' + btn("yearly", "訂閱年繳") + "</div></div>" +
-    (c.provider ? "" : '<p class="notice">付款功能即將開放。目前所有人都可以免費使用免費版功能。</p>') +
-    '<section class="card faq"><h2>付款常見問題</h2><h3>怎麼拿到授權碼？</h3><p>付款完成後回到本站的「付款完成」頁面，授權碼會自動顯示，並儲存在這個瀏覽器；同一組授權碼可在你自己的其他裝置輸入。</p>' +
-    "<h3>可以隨時取消嗎？</h3><p>可以，取消後在已付費期間結束前仍可使用 Pro。</p><h3>退款</h3><p>首次購買 7 天內可申請全額退款，詳見<a href=\"/terms\">服務條款</a>。</p></section>" +
-    '<script src="/static/app.js" defer><\/script>');
+    : '<button class="btn" disabled>' + t(o, "Coming soon", "即將開放") + "</button>";
+  return layout(o, "/pricing", t(o, "Pricing – PixelSnap Pro", "定價｜PixelSnap Pro"),
+    t(o, "PixelSnap is free for " + o.freeDaily + " exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 " + o.freeDaily + " 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。"),
+    "<h1>" + t(o, "Pricing", "定價") + '</h1><div class="grid3">' +
+    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + o.freeDaily + t(o, " exports a day per browser", " 次匯出／每日每個瀏覽器") + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" +
+    '<div class="card price hot"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
+    '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div></div>" +
+    (c.provider ? "" : '<p class="notice">' + t(o, "Checkout is not open yet. Everyone can use the free plan in the meantime.", "付款功能即將開放。目前所有人都可以使用免費版功能。") + "</p>") +
+    '<section class="card faq"><h2>' + t(o, "Billing FAQ", "付款常見問題") + "</h2>" +
+    "<h3>" + t(o, "How do I get my license key?", "怎麼拿到授權碼？") + "</h3><p>" + t(o, "After paying you are sent back to PixelSnap, and the key is also in your receipt e-mail and the payment provider's customer portal. Paste it under “Enter Pro license key” in the tool. One key works on your own devices.", "付款後會回到 PixelSnap，授權碼也會出現在收據信與金流的客戶入口。在工具的「輸入 Pro 授權碼」貼上即可，同一組可用在你自己的裝置。") + "</p>" +
+    "<h3>" + t(o, "Lost the key, or want to cancel?", "授權碼不見了，或想取消？") + '</h3><p><a href="' + href(o, "/license") + '">' + t(o, "See the lost key & cancellation page", "請看找回授權碼與取消訂閱說明") + "</a>. " + t(o, "After cancelling, Pro keeps working until the end of the paid period.", "取消後，已付費期間結束前仍可使用 Pro。") + "</p>" +
+    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + t(o, "Full refund within 7 days of your first purchase (pending owner confirmation / 待用戶確認). See the ", "首次購買 7 天內可申請全額退款（待用戶確認）。詳見") + '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a>.</p></section>");
 }
 
 function success(o) {
-  return layout(o, "付款完成｜PixelSnap", "PixelSnap Pro 付款完成，取得授權碼。", "/success",
-    '<section class="card"><h1>感謝購買 PixelSnap Pro</h1><p id="claimMsg">正在取得你的授權碼…（付款通知可能需要幾秒到一分鐘）</p><p><code id="claimKey"></code></p><p><a class="btn" href="/app">開始使用</a></p></section>' +
-    '<script src="/static/app.js" defer><\/script>', '<meta name="robots" content="noindex">');
+  return layout(o, "/success", t(o, "Payment complete – PixelSnap", "付款完成｜PixelSnap"), t(o, "Get your PixelSnap Pro license key.", "取得 PixelSnap Pro 授權碼。"),
+    '<section class="card"><h1>' + t(o, "Thanks for buying PixelSnap Pro", "感謝購買 PixelSnap Pro") + '</h1><p id="claimMsg">' + t(o, "Fetching your license key… (the payment notification can take up to a minute)", "正在取得你的授權碼…（付款通知可能需要幾秒到一分鐘）") + '</p><p><code id="claimKey"></code></p>' +
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + '</a> <a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a></p></section>",
+    '<meta name="robots" content="noindex">');
 }
 
 function guide(o) {
-  return layout(o, "AI 生成的像素圖為什麼糊糊的？教你修成真正的像素圖｜PixelSnap",
-    "AI 產生的像素風圖片常有混像素（mixels）、網格不齊、顏色太多。說明原因與修復步驟，並用 PixelSnap 自動偵測網格、統一調色盤。", "/ai-pixel-art-fix",
+  if (o.lang !== "zh") return layout(o, "/ai-pixel-art-fix", "How to fix AI-generated pixel art (blurry pixels, off-grid, too many colours) | PixelSnap",
+    "Why AI pixel art from Midjourney, GPT or Stable Diffusion looks wrong in a game engine, and how to snap it back to a real pixel grid with a fixed palette.",
+    '<article class="card prose"><h1>How to fix AI-generated pixel art</h1>' +
+    "<p>When you ask an image model for “pixel art” you get a normal 1024×1024 picture that only looks pixelated. Zoom in and the “pixels” are 11–13 screen pixels wide, not an integer size, their edges are blurred, the grid drifts across the image and one flat colour is really dozens of near-identical shades. Drop that into Godot or Unity and it shimmers when scaled, and palette swaps are impossible.</p>" +
+    "<h2>The three problems</h2><ol><li><b>Off-grid cells</b>: the fake pixel size is fractional (for example 12.6 px) and slightly uneven.</li><li><b>Mixels</b>: cells of different sizes in one image, and soft anti-aliased edges.</li><li><b>Too many colours</b>: anti-aliasing and JPEG compression turn a 16-colour sprite into thousands of colours.</li></ol>" +
+    "<h2>The fix, step by step</h2><ol><li>Find the true cell size and offset on both axes. PixelSnap measures where colour edges occur and picks the largest cell size that explains almost all of them, so it does not lock onto 2× or 3× the real size.</li><li>Snap each grid line to the nearest real edge, so a drifting grid is still sampled cell by cell.</li><li>Take each cell's dominant colour (not the average), so edges stay crisp.</li><li>Lock the result to a palette (PICO-8, Endesga 32 or an auto palette) so a whole asset set matches.</li><li>Export at an integer scale and disable filtering in the engine (Godot: Texture Filter = Nearest; Unity: Filter Mode = Point, Compression = None).</li></ol>" +
+    "<h2>Limits</h2><p>Grid detection needs a visible grid. Photos, painterly images and very small or heavily blurred AI images fall back to normal downscaling, and you get a message telling you so.</p>" +
+    '<p><a class="btn" href="/app">Fix an image now (free)</a></p></article>');
+  return layout(o, "/ai-pixel-art-fix", "AI 生成的像素圖為什麼糊糊的？教你修成真正的像素圖｜PixelSnap",
+    "AI 產生的像素風圖片常有混像素（mixels）、網格不齊、顏色太多。說明原因與修復步驟，並用 PixelSnap 自動偵測網格、統一調色盤。",
     '<article class="card prose"><h1>AI 生成的像素圖為什麼糊糊的？怎麼修成真正的像素圖</h1>' +
-    "<p>用 AI 生成「pixel art」時，輸出的其實是一張 1024×1024 的一般圖片，只是看起來像像素圖。放大看會發現：每個「像素」大小不一、邊緣有漸層、同一塊顏色裡混了十幾種相近色。直接放進遊戲引擎，縮放後就會閃爍、糊掉。</p>" +
-    "<h2>三個常見問題</h2><ol><li><b>網格不齊</b>：假像素的大小約是 8–16 個真像素，但不是整數倍。</li><li><b>混像素（mixels）</b>：同一張圖裡出現不同大小的像素。</li><li><b>顏色過多</b>：抗鋸齒和壓縮雜訊讓一張 16 色的圖變成上千色。</li></ol>" +
-    "<h2>修復步驟</h2><ol><li>找出真實的像素格大小與偏移（PixelSnap 會分析欄、列的顏色變化週期自動偵測）。</li><li>每一格取主色，而不是平均色，避免邊緣變髒。</li><li>套用固定調色盤（例如 PICO-8 或自動 16 色），統一整套素材。</li><li>以整數倍放大匯出，並在引擎裡關閉濾波（Unity：Filter Mode = Point；Godot：Texture Filter = Nearest）。</li></ol>" +
-    '<p><a class="btn" href="/app">用 PixelSnap 試試看</a></p></article>');
+    "<p>用 AI 生成「pixel art」時，輸出的其實是一張 1024×1024 的一般圖片，只是看起來像像素圖。放大看會發現：每個「像素」寬 11–13 個真像素、不是整數，邊緣有漸層，格子還會在畫面上慢慢偏移，同一塊顏色裡混了幾十種相近色。直接放進遊戲引擎，縮放後就會閃爍、糊掉。</p>" +
+    "<h2>三個常見問題</h2><ol><li><b>網格不齊</b>：假像素的大小是小數（例如 12.6 px），而且不完全一致。</li><li><b>混像素（mixels）</b>：同一張圖裡出現不同大小的像素與柔邊。</li><li><b>顏色過多</b>：抗鋸齒和 JPEG 壓縮讓 16 色的圖變成上千色。</li></ol>" +
+    "<h2>修復步驟</h2><ol><li>找出兩個方向真正的格子大小與偏移。PixelSnap 會分析顏色邊緣出現的位置，選出「能解釋幾乎所有邊緣的最大格子」，不會誤抓成 2 倍或 3 倍大。</li><li>把每條格線吸附到最近的實際邊緣，格子飄移時也能逐格取樣。</li><li>每一格取主色而不是平均色，避免邊緣變髒。</li><li>套用固定調色盤（PICO-8、Endesga 32 或自動調色盤），統一整套素材。</li><li>以整數倍放大匯出，並在引擎裡關閉濾波（Godot：Texture Filter = Nearest；Unity：Filter Mode = Point、Compression = None）。</li></ol>" +
+    "<h2>限制</h2><p>網格偵測需要圖裡看得出格子。照片、繪畫風格、太小或太糊的 AI 圖會改用一般縮放，畫面上會提示你。</p>" +
+    '<p><a class="btn" href="/zh-tw/app">免費試試看</a></p></article>');
+}
+
+function exportGuide(o) {
+  return layout(o, "/sprite-sheet-export", t(o, "Pixel art sprite sheet to Godot 4, Unity and Aseprite JSON | PixelSnap", "像素精靈圖匯入 Godot 4、Unity 與 Aseprite JSON｜PixelSnap"),
+    t(o, "What is inside a PixelSnap sprite sheet ZIP and how to import it into Godot 4 (SpriteFrames .tres), Unity (Sprite Editor grid slicing) and tools that read Aseprite JSON.", "PixelSnap 精靈圖 ZIP 裡有什麼，以及如何匯入 Godot 4（SpriteFrames .tres）、Unity（Sprite Editor 格狀切圖）和讀取 Aseprite JSON 的工具。"),
+    '<article class="card prose"><h1>' + t(o, "Importing a PixelSnap sprite sheet", "匯入 PixelSnap 精靈圖") + "</h1>" +
+    "<p>" + t(o, "A batch export downloads <code>pixelsnap_sheet.zip</code> with four files. All frames share one cell size, laid out left-to-right, top-to-bottom, with the padding you chose between cells and no border.", "批次匯出會下載 <code>pixelsnap_sheet.zip</code>，裡面有四個檔案。所有影格同樣大小，由左到右、由上到下排列，格與格之間是你選的 padding，外圍沒有邊框。") + "</p>" +
+    "<ul><li><code>pixelsnap_sheet.png</code></li><li><code>pixelsnap_sheet.json</code> – " + t(o, "Aseprite “Array” JSON (frame rects, durations, a frame tag). Phaser loads it as a texture atlas; Godot and Unity importer plugins for Aseprite JSON can read it.", "Aseprite「Array」格式 JSON（影格座標、時長、frame tag）。Phaser 可當 atlas 載入，Godot／Unity 的 Aseprite JSON 匯入外掛也能讀。") + "</li>" +
+    "<li><code>pixelsnap_sheet.tres</code> – " + t(o, "Godot 4 SpriteFrames resource, one animation named <code>default</code>.", "Godot 4 SpriteFrames 資源，含一個名為 <code>default</code> 的動畫。") + "</li>" +
+    "<li><code>IMPORT-UNITY.txt</code> – " + t(o, "the exact Sprite Editor settings for this sheet.", "這張精靈圖對應的 Sprite Editor 設定。") + "</li></ul>" +
+    "<h2>Godot 4</h2><ol><li>" + t(o, "Copy the PNG and the .tres into the root of your project (<code>res://</code>). If you put them in a sub-folder, open the .tres in a text editor and change <code>path=\"res://pixelsnap_sheet.png\"</code>.", "把 PNG 和 .tres 放到專案根目錄（<code>res://</code>）。如果放在子資料夾，用文字編輯器把 .tres 裡的 <code>path=\"res://pixelsnap_sheet.png\"</code> 改成實際路徑。") + "</li><li>" + t(o, "Add an AnimatedSprite2D, set Sprite Frames to the .tres and press play.", "新增 AnimatedSprite2D，把 Sprite Frames 設成這個 .tres 即可播放。") + "</li><li>" + t(o, "Project Settings → Rendering → Textures → Default Texture Filter = Nearest.", "專案設定 → Rendering → Textures → Default Texture Filter = Nearest。") + "</li></ol>" +
+    "<h2>Unity</h2><ol><li>" + t(o, "Import the PNG. Texture Type = Sprite (2D and UI), Sprite Mode = Multiple, Filter Mode = Point, Compression = None.", "匯入 PNG。Texture Type = Sprite (2D and UI)、Sprite Mode = Multiple、Filter Mode = Point、Compression = None。") + "</li><li>" + t(o, "Sprite Editor → Slice → Grid By Cell Size, then enter the Pixel Size and Padding from IMPORT-UNITY.txt (Offset 0, 0).", "Sprite Editor → Slice → Grid By Cell Size，填入 IMPORT-UNITY.txt 裡的 Pixel Size 與 Padding（Offset 0, 0）。") + "</li><li>" + t(o, "Unity has no built-in importer for JSON atlases; the JSON is only needed if you use a third-party Aseprite/TexturePacker JSON importer.", "Unity 沒有內建 JSON atlas 匯入；只有使用第三方 Aseprite／TexturePacker JSON 匯入工具時才需要 JSON。") + "</li></ol>" +
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Make a sprite sheet", "製作精靈圖") + "</a></p></article>");
+}
+
+function licenseHelp(o) {
+  const m = o.manage || {};
+  const portal = m.url ? '<a class="btn" href="' + esc(m.url) + '" rel="noopener">' + t(o, "Open the customer portal", "開啟客戶入口") + "</a>" : "<p class=notice>" + t(o, "Checkout is not open yet, so there is no customer portal yet. When it opens this button will take you straight there.", "付款功能尚未開放，所以目前還沒有客戶入口；開放後這裡會有直接前往的按鈕。") + "</p>";
+  return layout(o, "/license", t(o, "Lost license key or cancel subscription – PixelSnap", "找回授權碼與取消訂閱｜PixelSnap"),
+    t(o, "How to find a lost PixelSnap Pro license key, move it to a new device, or cancel your subscription.", "如何找回 PixelSnap Pro 授權碼、換裝置使用，或取消訂閱。"),
+    '<article class="card prose"><h1>' + t(o, "Lost key, new device, or cancel", "找回授權碼、換裝置、取消訂閱") + "</h1>" + portal +
+    "<h2>" + t(o, "I lost my license key", "我的授權碼不見了") + "</h2><ol><li>" + t(o, "Search your mailbox for the receipt from the payment provider (sender: Polar or Lemon Squeezy). The key is in that e-mail.", "在信箱搜尋金流寄來的收據（寄件者 Polar 或 Lemon Squeezy），授權碼就在信裡。") + "</li><li>" + t(o, "Or open the customer portal above, sign in with the e-mail you paid with (you get a one-time sign-in link) and copy the key from your benefits/orders.", "或開啟上方客戶入口，用付款時的 e-mail 登入（會收到一次性登入連結），在權益／訂單裡複製授權碼。") + "</li><li>" + t(o, "Still stuck? E-mail ", "還是找不到？寫信到 ") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>" + t(o, " from the address you paid with and we will look it up.", "，請用付款時的 e-mail 寄出，我們會幫你查。") + "</li></ol>" +
+    "<h2>" + t(o, "Using Pro on another device", "在其他裝置使用 Pro") + "</h2><p>" + t(o, "Paste the same key in the tool on the new device. A key is for one person; if it is used on more than 6 browsers in one day, new browsers are refused until the next day.", "在新裝置的工具裡貼上同一組授權碼即可。一組授權碼限本人使用；同一天在超過 6 個瀏覽器使用時，新的瀏覽器當天會被拒絕。") + "</p>" +
+    "<h2>" + t(o, "Cancel the subscription", "取消訂閱") + "</h2><p>" + t(o, "Open the customer portal, choose the PixelSnap Pro subscription and cancel. Pro keeps working until the end of the period you already paid for; nothing else is charged.", "開啟客戶入口，選擇 PixelSnap Pro 訂閱並取消。已付費期間結束前 Pro 仍可使用，之後不會再扣款。") + "</p></article>");
 }
 
 function privacy(o) {
-  return layout(o, "隱私權政策｜PixelSnap", "PixelSnap 如何處理你的資料。", "/privacy",
-    '<article class="card prose"><h1>隱私權政策</h1><p>最後更新：2026 年 12 月 10 日</p>' +
-    "<h2>圖片</h2><p>你選擇的圖片只在你的瀏覽器中處理，不會傳送到我們的伺服器，我們也無法看到。</p>" +
-    "<h2>用量紀錄</h2><p>為了執行免費版每日匯出次數限制，我們會把「你的 IP 位址＋日期＋隨機鹽值」經過 SHA-256 雜湊後的值與當日次數存放在 Cloudflare D1 資料庫。我們不儲存原始 IP。雜湊值每天都不同，無法用來跨日追蹤你。</p>" +
-    "<h2>購買與授權碼</h2><p>付款由第三方金流（Lemon Squeezy 或 Stripe）處理，我們不會取得你的信用卡資料。金流會通知我們你的電子郵件、訂單或訂閱編號，我們僅將其用於發放與管理授權碼、處理退款與客服。授權碼儲存在你的瀏覽器 localStorage。</p>" +
-    "<h2>Cookie 與追蹤</h2><p>本站目前不使用廣告或第三方追蹤 Cookie。</p>" +
-    "<h2>服務供應商</h2><p>本站架設在 Cloudflare Workers，Cloudflare 可能為安全與運作需要處理連線資訊。</p>" +
-    "<h2>你的權利</h2><p>你可以要求查詢或刪除與你電子郵件相關的授權資料，請透過購買收據上的聯絡方式與我們聯繫。</p></article>");
+  return layout(o, "/privacy", t(o, "Privacy policy – PixelSnap", "隱私權政策｜PixelSnap"), t(o, "How PixelSnap handles your data.", "PixelSnap 如何處理你的資料。"),
+    '<article class="card prose"><h1>' + t(o, "Privacy policy", "隱私權政策") + "</h1><p>" + t(o, "Last updated: ", "最後更新：") + UPDATED + "</p>" +
+    "<p>" + t(o, "PixelSnap is run by an individual developer in Taiwan. Contact: ", "PixelSnap 由台灣的個人開發者經營。聯絡方式：") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p>" +
+    "<h2>" + t(o, "Images", "圖片") + "</h2><p>" + t(o, "Images you open are processed only in your browser and are never sent to our server.", "你選擇的圖片只在瀏覽器中處理，不會傳送到我們的伺服器。") + "</p>" +
+    "<h2>" + t(o, "Usage counting", "用量紀錄") + "</h2><p>" + t(o, "To enforce the free daily limit we store SHA-256 hashes of (your IP address + date + secret salt) and of (a random browser ID kept in your localStorage + date + salt), with a count, in a Cloudflare D1 database. We do not store raw IP addresses. The hashes change every day.", "為了執行免費版每日次數限制，我們會把「IP 位址＋日期＋秘密鹽值」以及「存在你瀏覽器 localStorage 的隨機裝置 ID＋日期＋鹽值」經 SHA-256 雜湊後連同次數存放在 Cloudflare D1。我們不儲存原始 IP，雜湊值每天都不同。") + "</p>" +
+    "<h2>" + t(o, "Purchases and license keys", "購買與授權碼") + "</h2><p>" + t(o, "Payments are handled by a merchant of record (Polar, or Lemon Squeezy / Stripe). We never see card details. When you activate a key, the key is checked with that provider; we keep a hash of the key, its status and, for anti-sharing, hashes of the browser IDs that used it that day. Your key is stored in your browser's localStorage.", "付款由代收金流（Polar，或 Lemon Squeezy／Stripe）處理，我們看不到信用卡資料。啟用授權碼時會向該金流驗證；我們保存授權碼的雜湊值、狀態，以及為防止共用而記錄的當日使用瀏覽器 ID 雜湊值。授權碼存放在你瀏覽器的 localStorage。") + "</p>" +
+    "<h2>" + t(o, "Cookies and tracking", "Cookie 與追蹤") + "</h2><p>" + t(o, "No advertising or third-party tracking cookies.", "本站不使用廣告或第三方追蹤 Cookie。") + "</p>" +
+    "<h2>" + t(o, "Service providers", "服務供應商") + "</h2><p>" + t(o, "The site runs on Cloudflare Workers; Cloudflare may process connection data for security and operation.", "本站架設在 Cloudflare Workers，Cloudflare 可能為安全與運作需要處理連線資訊。") + "</p>" +
+    "<h2>" + t(o, "Your rights", "你的權利") + "</h2><p>" + t(o, "To access or delete data linked to your purchase e-mail, write to ", "如需查詢或刪除與你購買 e-mail 相關的資料，請寫信到 ") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>.</p></article>");
 }
 
 function terms(o) {
-  return layout(o, "服務條款｜PixelSnap", "使用 PixelSnap 的條款。", "/terms",
-    '<article class="card prose"><h1>服務條款</h1><p>最後更新：2026 年 12 月 10 日</p>' +
-    "<ol><li><b>服務內容</b>：PixelSnap 提供在瀏覽器內把圖片轉換為像素圖的工具，分為免費版與付費 Pro 版。</li>" +
-    "<li><b>你的內容</b>：你須擁有或有權使用上傳到工具中的圖片。輸出圖片的權利歸你所有，本服務不主張任何權利。</li>" +
-    "<li><b>Pro 授權</b>：Pro 授權碼限購買者本人使用，可在本人的多台裝置使用，不得公開分享或轉售。發現濫用時我們得停用該授權碼。</li>" +
-    "<li><b>訂閱與取消</b>：訂閱依所選週期自動續訂，可隨時於金流的客戶入口取消，取消後於已付期間結束時停止。</li>" +
-    "<li><b>退款</b>：首次購買後 7 天內可申請全額退款；退款後授權碼即失效。</li>" +
-    "<li><b>免責</b>：本服務依「現狀」提供，不保證不中斷或無錯誤。在法律允許範圍內，我們對使用本服務造成的間接損失不負責任，賠償上限為你過去 12 個月實際支付的金額。</li>" +
-    "<li><b>變更</b>：我們可能更新本條款或價格，重大變更會在本頁公告；已付費期間不受影響。</li>" +
-    "<li><b>準據法</b>：本條款以中華民國法律為準據法。</li></ol></article>");
+  return layout(o, "/terms", t(o, "Terms of service – PixelSnap", "服務條款｜PixelSnap"), t(o, "Terms for using PixelSnap.", "使用 PixelSnap 的條款。"),
+    '<article class="card prose"><h1>' + t(o, "Terms of service", "服務條款") + "</h1><p>" + t(o, "Last updated: ", "最後更新：") + UPDATED + "</p>" +
+    "<p>" + t(o, "PixelSnap is operated by an individual developer in Taiwan (“we”). Contact: ", "PixelSnap 由台灣的個人開發者（下稱「我們」）經營。聯絡方式：") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p><ol>" +
+    "<li><b>" + t(o, "Service", "服務內容") + "</b>: " + t(o, "an in-browser tool that converts images to pixel art, with a free and a paid Pro plan.", "在瀏覽器內把圖片轉換為像素圖的工具，分為免費版與付費 Pro 版。") + "</li>" +
+    "<li><b>" + t(o, "Your content", "你的內容") + "</b>: " + t(o, "you must own or have the right to use the images you process. Output belongs to you; we claim no rights.", "你須擁有或有權使用所處理的圖片。輸出屬於你，我們不主張任何權利。") + "</li>" +
+    "<li><b>" + t(o, "Pro license", "Pro 授權") + "</b>: " + t(o, "a key is for the purchaser only, on their own devices. Do not share or resell it. We may disable keys that are abused.", "授權碼限購買者本人在自己的裝置使用，不得分享或轉售。發現濫用時我們得停用。") + "</li>" +
+    "<li><b>" + t(o, "Subscriptions and cancellation", "訂閱與取消") + "</b>: " + t(o, "subscriptions renew automatically each period. Cancel any time in the payment provider's customer portal (see ", "訂閱依週期自動續訂，可隨時在金流的客戶入口取消（見") + '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a>" + t(o, "); Pro then ends at the end of the paid period.", "），已付期間結束時停止。") + "</li>" +
+    "<li><b>" + t(o, "Refunds", "退款") + "</b>: " + t(o, "full refund on request within 7 days of your first purchase; the key stops working after the refund. [Pending owner confirmation / 待用戶確認]", "首次購買後 7 天內可申請全額退款；退款後授權碼即失效。【待用戶確認】") + "</li>" +
+    "<li><b>" + t(o, "Disclaimer", "免責") + "</b>: " + t(o, "the service is provided “as is”. To the extent permitted by law we are not liable for indirect damages, and our total liability is limited to what you paid in the last 12 months.", "本服務依「現狀」提供。在法律允許範圍內，我們對間接損失不負責任，賠償上限為你過去 12 個月實際支付的金額。") + "</li>" +
+    "<li><b>" + t(o, "Changes", "變更") + "</b>: " + t(o, "we may update these terms or prices and will post material changes here; periods already paid are not affected.", "我們可能更新條款或價格，重大變更會在本頁公告；已付費期間不受影響。") + "</li>" +
+    "<li><b>" + t(o, "Governing law", "準據法") + "</b>: " + t(o, "the laws of Taiwan (Republic of China).", "中華民國法律。") + "</li></ol></article>");
 }
 
 function notFound(o) {
-  return layout(o || { origin: "" }, "找不到頁面｜PixelSnap", "找不到頁面", "/404", '<section class="card"><h1>找不到這個頁面</h1><p><a href="/">回首頁</a></p></section>', '<meta name="robots" content="noindex">');
+  return layout(o, "/404", t(o, "Page not found – PixelSnap", "找不到頁面｜PixelSnap"), "404", '<section class="card"><h1>' + t(o, "Page not found", "找不到這個頁面") + '</h1><p><a href="' + href(o, "/") + '">' + t(o, "Home", "回首頁") + "</a></p></section>", '<meta name="robots" content="noindex">');
 }
 
 export function renderPage(path, o) {
+  o = Object.assign({ origin: "", lang: "en", contact: "wuyoung877@gmail.com", freeDaily: 5, checkout: {}, manage: {} }, o || {});
   switch (path) {
     case "/": return home(o);
     case "/app": return app(o);
     case "/pricing": return pricing(o);
     case "/success": return success(o);
     case "/ai-pixel-art-fix": return guide(o);
+    case "/sprite-sheet-export": return exportGuide(o);
+    case "/license": return licenseHelp(o);
     case "/privacy": return privacy(o);
     case "/terms": return terms(o);
     case "/404": return notFound(o);

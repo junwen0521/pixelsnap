@@ -1,9 +1,12 @@
 // PixelSnap — Cloudflare Worker (pages + API). (c) 2026 張俊文, MIT License.
 import APP_JS from "./static/app.js.txt";
 import STYLE_CSS from "./static/style.css.txt";
-import { renderPage } from "./pages.js";
+import { renderPage, PUBLIC_PATHS, localPath } from "./pages.js";
 
-const FREE_DAILY_EXPORTS = 5;
+const FREE_DAILY_EXPORTS = 5;      // per browser/device per UTC day
+const IP_DAILY_CEILING = 30;       // per IP (/64 for IPv6) per UTC day: stops trivial resets without punishing shared IPs (schools, CGNAT)
+const DEVICES_PER_KEY_PER_DAY = 6; // a Pro key used on more devices than this in one day is treated as shared
+const DEFAULT_CONTACT = "wuyoung877@gmail.com";
 const json = (obj, status = 200, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
 
@@ -25,9 +28,14 @@ function newKey() {
   return "PS-" + s.slice(0, 4) + "-" + s.slice(4, 8) + "-" + s.slice(8, 12) + "-" + s.slice(12, 16);
 }
 const today = () => new Date().toISOString().slice(0, 10);
+// Free quota resets at 00:00 UTC (= 08:00 Taiwan time). The UI shows this time in the visitor's own time zone.
+const nextResetIso = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.toISOString(); };
 
 // ---------- payment provider config (all optional; empty = "即將開放") ----------
+// Lemon Squeezy closed new sign-ups on 2026-11-16 and stops processing on 2027-03-31, so Polar is the default.
 function checkoutConfig(env) {
+  if (env.POLAR_CHECKOUT_URL_MONTHLY || env.POLAR_CHECKOUT_URL_YEARLY)
+    return { provider: "polar", monthly: env.POLAR_CHECKOUT_URL_MONTHLY || null, yearly: env.POLAR_CHECKOUT_URL_YEARLY || null };
   if (env.LEMONSQUEEZY_CHECKOUT_URL_MONTHLY || env.LEMONSQUEEZY_CHECKOUT_URL_YEARLY)
     return { provider: "lemonsqueezy", monthly: env.LEMONSQUEEZY_CHECKOUT_URL_MONTHLY || null, yearly: env.LEMONSQUEEZY_CHECKOUT_URL_YEARLY || null };
   if (env.STRIPE_PAYMENT_LINK_MONTHLY || env.STRIPE_PAYMENT_LINK_YEARLY)
@@ -35,51 +43,117 @@ function checkoutConfig(env) {
   return { provider: null, monthly: null, yearly: null };
 }
 
+// Where customers find a lost key and cancel. Polar / Lemon Squeezy host these pages for us.
+function manageInfo(env) {
+  const cfg = checkoutConfig(env);
+  if (cfg.provider === "polar") return { provider: "polar", url: env.POLAR_PORTAL_URL || null };
+  if (cfg.provider === "lemonsqueezy") return { provider: "lemonsqueezy", url: "https://app.lemonsqueezy.com/my-orders" };
+  if (cfg.provider === "stripe") return { provider: "stripe", url: env.STRIPE_PORTAL_URL || null };
+  return { provider: null, url: null };
+}
+const contactOf = (env) => env.CONTACT_EMAIL || DEFAULT_CONTACT;
+
 // ---------- license / plan ----------
-async function getLicense(env, key) {
-  if (!key || !/^PS-[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(key)) return null;
+const PS_KEY = /^PS-[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/;
+async function psLicense(env, key) {
   const row = await env.DB.prepare("SELECT key, plan, status, expires_at FROM licenses WHERE key = ?").bind(key).first();
   if (!row || row.status !== "active") return null;
   if (row.expires_at && Date.parse(row.expires_at) < Date.now()) return null;
-  return row;
+  return { plan: row.plan, expires_at: row.expires_at, provider: "pixelsnap" };
 }
-// Free quota is tracked per (hashed IP, day) AND per (hashed device id, day); hitting either limit blocks.
+// Polar license keys (benefit "License Keys" on the Pro product). Polar revokes the key when the
+// subscription ends, so validating it is enough; results are cached in D1 for 6 hours.
+const POLAR_FRESH_MS = 6 * 3600e3, POLAR_GRACE_MS = 3 * 864e5;
+async function polarLicense(env, key) {
+  if (!env.POLAR_ORGANIZATION_ID) return null;
+  const h = await sha256("polar|" + key);
+  const row = await env.DB.prepare("SELECT status, expires_at, checked_at FROM ext_licenses WHERE key_hash = ?").bind(h).first();
+  const ok = (r) => r && r.status === "granted" && !(r.expires_at && Date.parse(r.expires_at) < Date.now())
+    ? { plan: "pro", expires_at: r.expires_at || null, provider: "polar" } : null;
+  if (row && Date.now() - Date.parse(row.checked_at) < POLAR_FRESH_MS) return ok(row);
+  let status = "invalid", exp = null;
+  try {
+    const body = { key, organization_id: env.POLAR_ORGANIZATION_ID };
+    if (env.POLAR_BENEFIT_ID) body.benefit_id = env.POLAR_BENEFIT_ID;
+    const r = await fetch((env.POLAR_API_BASE || "https://api.polar.sh") + "/v1/customer-portal/license-keys/validate", {
+      method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+    if (r.status === 200) {
+      const j = await r.json();
+      if (j.organization_id === env.POLAR_ORGANIZATION_ID && (!env.POLAR_BENEFIT_ID || j.benefit_id === env.POLAR_BENEFIT_ID)) { status = j.status || "invalid"; exp = j.expires_at || null; }
+    } else if (r.status >= 500 || r.status === 429) throw new Error("polar " + r.status);
+  } catch (e) {
+    // Polar unreachable: keep a recently confirmed key working for up to 3 days
+    return row && Date.now() - Date.parse(row.checked_at) < POLAR_GRACE_MS ? ok(row) : null;
+  }
+  if (status === "granted" || row)
+    await env.DB.prepare("INSERT INTO ext_licenses (key_hash, provider, status, expires_at, checked_at) VALUES (?, 'polar', ?, ?, ?) ON CONFLICT(key_hash) DO UPDATE SET status = excluded.status, expires_at = excluded.expires_at, checked_at = excluded.checked_at")
+      .bind(h, status, exp, new Date().toISOString()).run();
+  return ok({ status, expires_at: exp });
+}
+// Light anti-sharing: a key seen on too many browsers in one day stops working for new browsers that day.
+async function deviceAllowed(env, key, device) {
+  if (!device) return true;
+  const kh = await sha256("lic|" + key), dh = await sha256((env.HASH_SALT || "pixelsnap") + "|ldev|" + device);
+  const day = today();
+  const seen = await env.DB.prepare("SELECT 1 AS x FROM license_devices WHERE key_hash = ? AND day = ? AND device_hash = ?").bind(kh, day, dh).first();
+  if (seen) return true;
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM license_devices WHERE key_hash = ? AND day = ?").bind(kh, day).first();
+  if (n && n.n >= DEVICES_PER_KEY_PER_DAY) return false;
+  await env.DB.prepare("INSERT OR IGNORE INTO license_devices (key_hash, day, device_hash) VALUES (?, ?, ?)").bind(kh, day, dh).run();
+  return true;
+}
+async function getLicense(env, key, device) {
+  key = String(key || "").trim();
+  if (!key || key.length > 100) return null;
+  let lic = null;
+  if (PS_KEY.test(key.toUpperCase())) lic = await psLicense(env, key.toUpperCase());
+  else if (/^[A-Za-z0-9-]{8,100}$/.test(key)) lic = await polarLicense(env, key);
+  if (!lic) return null;
+  if (!(await deviceAllowed(env, key.toUpperCase(), device))) return { ...lic, shared: true };
+  return lic;
+}
+const validDevice = (req) => { const d = req.headers.get("x-device") || ""; return /^[0-9a-f-]{36}$/.test(d) ? d : null; };
+// Free quota: FREE_DAILY_EXPORTS per device id (localStorage) per day, plus a higher per-IP ceiling.
+// Requests without a device id (scripts) get the strict per-device limit on their IP.
 async function subjectsFor(req, env) {
   let ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
   if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":") + "::/64"; // IPv6 privacy addresses rotate inside a /64
-  const salt = env.HASH_SALT || "pixelsnap";
-  const subs = [await sha256(salt + "|ip|" + ip + "|" + today())];
-  const dev = req.headers.get("x-device") || "";
-  if (/^[0-9a-f-]{36}$/.test(dev)) subs.push(await sha256(salt + "|dev|" + dev + "|" + today()));
+  const salt = env.HASH_SALT || "pixelsnap", dev = validDevice(req);
+  const subs = [{ s: await sha256(salt + "|ip|" + ip + "|" + today()), limit: dev ? IP_DAILY_CEILING : FREE_DAILY_EXPORTS, kind: "ip" }];
+  if (dev) subs.push({ s: await sha256(salt + "|dev|" + dev + "|" + today()), limit: FREE_DAILY_EXPORTS, kind: "device" });
   return subs;
 }
-async function usedCount(env, subs) {
-  let max = 0;
-  for (const s of subs) {
-    const r = await env.DB.prepare("SELECT count FROM usage WHERE subject = ? AND day = ?").bind(s, today()).first();
-    if (r && r.count > max) max = r.count;
+// remaining = the tightest of all subjects
+async function remainingFor(env, subs) {
+  let rem = Infinity;
+  for (const x of subs) {
+    const r = await env.DB.prepare("SELECT count FROM usage WHERE subject = ? AND day = ?").bind(x.s, today()).first();
+    rem = Math.min(rem, x.limit - (r ? r.count : 0));
   }
-  return max;
+  return Math.max(0, Math.min(rem, FREE_DAILY_EXPORTS));
 }
 
 const PRO_LIMITS = { maxWidth: 256, maxScale: 16 };
 const FREE_LIMITS = { maxWidth: 64, maxScale: 4 };
 const FREE_PALETTES = ["auto8", "pico8", "gameboy"];
+const sharedErr = () => json({ error: "license_shared", message: "This license key was used on too many browsers today." }, 403);
 
 async function apiStatus(req, env) {
-  const lic = await getLicense(env, req.headers.get("x-license"));
-  const cfg = checkoutConfig(env);
-  if (lic) return json({ plan: "pro", expires_at: lic.expires_at, limits: PRO_LIMITS, remaining: null, checkout: !!cfg.provider });
-  const used = await usedCount(env, await subjectsFor(req, env));
-  return json({ plan: "free", limits: { ...FREE_LIMITS, dailyExports: FREE_DAILY_EXPORTS, palettes: FREE_PALETTES }, remaining: Math.max(0, FREE_DAILY_EXPORTS - used), checkout: !!cfg.provider });
+  const lic = await getLicense(env, req.headers.get("x-license"), validDevice(req));
+  const cfg = checkoutConfig(env), manage = manageInfo(env);
+  const common = { checkout: !!cfg.provider, provider: cfg.provider, manage: manage.url, contact: contactOf(env) };
+  if (lic && !lic.shared) return json({ plan: "pro", expires_at: lic.expires_at, limits: PRO_LIMITS, remaining: null, ...common });
+  const remaining = await remainingFor(env, await subjectsFor(req, env));
+  return json({ plan: "free", shared: !!(lic && lic.shared), limits: { ...FREE_LIMITS, dailyExports: FREE_DAILY_EXPORTS, palettes: FREE_PALETTES }, remaining, resetAt: nextResetIso(), ...common });
 }
 
 async function apiExport(req, env) {
   let body; try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const width = Number(body.width) || 0, scale = Number(body.scale) || 1, kind = String(body.kind || "single");
-  const palette = String(body.palette || "auto8"), dither = String(body.dither || "none"), gridfix = !!body.gridfix;
+  const palette = String(body.palette || "auto8"), dither = String(body.dither || "none");
   const frames = Math.max(1, Math.min(256, Number(body.frames) || 1));
-  const lic = await getLicense(env, req.headers.get("x-license"));
+  const lic = await getLicense(env, req.headers.get("x-license"), validDevice(req));
+  if (lic && lic.shared) return sharedErr();
   if (lic) return json({ ok: true, plan: "pro", remaining: null });
   const pro = [];
   if (width > FREE_LIMITS.maxWidth) pro.push("width");
@@ -87,35 +161,36 @@ async function apiExport(req, env) {
   if (kind !== "single" || frames > 1) pro.push("spritesheet");
   if (!FREE_PALETTES.includes(palette)) pro.push("palette");
   if (dither === "floyd") pro.push("dither");
-  if (gridfix) pro.push("gridfix");
+  // AI grid fix is free up to 64 px output (free competitors offer it; it is the hook, not the paywall)
   if (pro.length) return json({ error: "pro_required", features: pro }, 402);
   const subs = await subjectsFor(req, env);
-  if ((await usedCount(env, subs)) >= FREE_DAILY_EXPORTS) return json({ error: "daily_limit", remaining: 0, limit: FREE_DAILY_EXPORTS }, 429);
-  let max = 0;
-  for (const s of subs) {
-    // guarded upsert-increment: never goes above the limit
+  const limitErr = () => json({ error: "daily_limit", remaining: 0, limit: FREE_DAILY_EXPORTS, resetAt: nextResetIso() }, 429);
+  if ((await remainingFor(env, subs)) <= 0) return limitErr();
+  for (const x of subs) {
+    // guarded upsert-increment: never goes above the subject's limit
     const res = await env.DB.prepare(
       "INSERT INTO usage (subject, day, count) VALUES (?1, ?2, 1) ON CONFLICT(subject, day) DO UPDATE SET count = count + 1 WHERE count < ?3 RETURNING count"
-    ).bind(s, today(), FREE_DAILY_EXPORTS).first();
-    if (!res) return json({ error: "daily_limit", remaining: 0, limit: FREE_DAILY_EXPORTS }, 429);
-    if (res.count > max) max = res.count;
+    ).bind(x.s, today(), x.limit).first();
+    if (!res) return limitErr();
   }
-  return json({ ok: true, plan: "free", remaining: Math.max(0, FREE_DAILY_EXPORTS - max) });
+  return json({ ok: true, plan: "free", remaining: await remainingFor(env, subs), resetAt: nextResetIso() });
 }
 
 async function apiActivate(req, env) {
   let body; try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
-  const key = String(body.key || "").trim().toUpperCase();
-  const lic = await getLicense(env, key);
+  const key = String(body.key || "").trim();
+  const lic = await getLicense(env, key, validDevice(req));
+  if (lic && lic.shared) return sharedErr();
   if (!lic) return json({ ok: false, error: "invalid_or_expired" }, 404);
-  return json({ ok: true, plan: lic.plan, expires_at: lic.expires_at });
+  return json({ ok: true, plan: lic.plan, expires_at: lic.expires_at, provider: lic.provider });
 }
 
 async function apiCheckout(url, env) {
   const cfg = checkoutConfig(env);
   const plan = url.searchParams.get("plan") === "yearly" ? "yearly" : "monthly";
   const target = cfg[plan];
-  if (!cfg.provider || !target) return json({ comingSoon: true, message: "付款功能即將開放" }, 503);
+  if (!cfg.provider || !target) return json({ comingSoon: true, message: "Checkout is coming soon / 付款功能即將開放" }, 503);
+  if (cfg.provider === "polar") return json({ provider: "polar", url: target }); // Polar e-mails the license key and shows it in its customer portal
   const claim = crypto.randomUUID();
   const u = new URL(target);
   if (cfg.provider === "lemonsqueezy") u.searchParams.set("checkout[custom][claim]", claim);
@@ -231,13 +306,19 @@ export default {
       if (p === "/static/style.css") return new Response(STYLE_CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (p === "/robots.txt") return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: " + origin + "/sitemap.xml\n", { headers: { "content-type": "text/plain" } });
       if (p === "/sitemap.xml") {
-        const paths = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/privacy", "/terms"];
-        const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map((x) => "<url><loc>" + origin + x + "</loc></url>").join("") + "</urlset>";
+        const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' +
+          PUBLIC_PATHS.map((x) => ["en", "zh"].map((l) => "<url><loc>" + origin + localPath(l, x) + "</loc>" +
+            '<xhtml:link rel="alternate" hreflang="en" href="' + origin + localPath("en", x) + '"/>' +
+            '<xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="' + origin + localPath("zh", x) + '"/>' +
+            '<xhtml:link rel="alternate" hreflang="x-default" href="' + origin + localPath("en", x) + '"/></url>').join("")).join("") + "</urlset>";
         return new Response(xml, { headers: { "content-type": "application/xml" } });
       }
       if (p === "/favicon.svg" || p === "/favicon.ico") return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#1d1b2e"/><rect x="1" y="1" width="3" height="3" fill="#ff5d8f"/><rect x="4" y="4" width="3" height="3" fill="#43d9ad"/><rect x="4" y="1" width="3" height="3" fill="#ffd166"/></svg>', { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
-      const html = renderPage(p, { origin, checkout: checkoutConfig(env), freeDaily: FREE_DAILY_EXPORTS });
-      if (!html) return new Response(renderPage("/404", { origin }), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
+      const lang = p === "/zh-tw" || p.startsWith("/zh-tw/") ? "zh" : "en";
+      const page = lang === "zh" ? (p.slice(6) || "/") : p;
+      const opts = { origin, lang, checkout: checkoutConfig(env), manage: manageInfo(env), contact: contactOf(env), freeDaily: FREE_DAILY_EXPORTS };
+      const html = renderPage(page, opts);
+      if (!html) return new Response(renderPage("/404", opts), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120", ...SECURITY_HEADERS } });
     } catch (e) {
       return json({ error: "server_error" }, 500);

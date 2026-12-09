@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#16141f;color:#ece8f5;line-height:1.6}
 a{color:#7fdcff}.nav{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:#1d1b2e;border-bottom:2px solid #2c2945;flex-wrap:wrap;gap:8px}
 .nav nav a{margin-left:16px;text-decoration:none;color:#ece8f5}.brand{font-weight:800;font-size:20px;text-decoration:none;color:#ffd166!important}
@@ -23,3 +24,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}footer{text-align:center;color:
 #out{width:100%}.frames{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.frames canvas{width:64px;background:#2a2740}
 .sr{position:absolute;left:-9999px}.prose{max-width:780px;margin:16px auto}code{background:#16141f;padding:4px 8px;border-radius:6px;font-size:18px}
 details input{width:100%;margin:6px 0}
+fieldset{border:1px solid #3b3657;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:8px}fieldset legend{font-size:13px;color:#9a94b3}
+.nav nav{display:flex;flex-wrap:wrap;gap:4px 16px}.nav nav a{margin-left:0}.nav .lang{border:1px solid #5a5480;border-radius:6px;padding:0 8px}
+@media(max-width:600px){main{padding:12px}.nav{padding:10px 12px}.cmp{font-size:13px}.cmp td,.cmp th{padding:6px 4px}.hero{padding:20px 4px}.price .amt{font-size:28px}}
+.cmp{display:block;overflow-x:auto}.prose code{font-size:14px;word-break:break-all}
