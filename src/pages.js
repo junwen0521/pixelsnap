@@ -1,8 +1,16 @@
 // PixelSnap page templates (English + 繁體中文). (c) 2026 張俊文, MIT License.
+import { GUIDES, GROUPS, PALETTES, STATIC_GUIDES } from "./landing.js";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // English lives at the root (main market, x-default); Traditional Chinese under /zh-tw.
-export const PUBLIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/license", "/privacy", "/terms"];
+const STATIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/guides", "/license", "/privacy", "/terms"];
+export const PUBLIC_PATHS = STATIC_PATHS.concat(Object.keys(GUIDES).map((s) => "/" + s));
+// Languages a public path exists in: static pages and the hub in both, programmatic guides only where written.
+export const langsOf = (path) => { const g = GUIDES[path.slice(1)]; return g ? (g.zh ? ["en", "zh"] : ["en"]) : ["en", "zh"]; };
+export const SITEMAP_ENTRIES = PUBLIC_PATHS.map((path) => ({ path, langs: langsOf(path) }));
+const GSC_TOKEN = "rSvFirmnCI31pwbzkm7TOcCO8fF5hyZ_wvf08cu8p4w"; // Google Search Console HTML-tag verification (public by design)
+export const lastmod = () => UPDATED;
+export const INDEXNOW_KEY = "9f2c61b7d04e48a5b3e8c1d7a6f05e93";
 export const localPath = (lang, p) => (lang === "zh" ? "/zh-tw" + (p === "/" ? "" : p) : p);
 const t = (o, en, zh) => (o.lang === "zh" ? zh : en);
 const href = (o, p) => localPath(o.lang, p);
@@ -13,25 +21,35 @@ function layout(o, path, title, desc, body, extraHead) {
   const other = o.lang === "zh" ? "en" : "zh";
   const alt = (l) => o.origin + localPath(l, path);
   const noindex = /noindex/.test(extraHead || "");
+  const both = langsOf(path).length === 2;
+  const otherHref = both ? localPath(other, path) : localPath(other, "/");
   return '<!doctype html><html lang="' + (o.lang === "zh" ? "zh-Hant-TW" : "en") + '"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<title>" + esc(title) + "</title>" +
     '<meta name="description" content="' + esc(desc) + '">' +
     '<link rel="canonical" href="' + esc(url) + '">' +
-    (noindex ? "" : '<link rel="alternate" hreflang="en" href="' + esc(alt("en")) + '"><link rel="alternate" hreflang="zh-Hant-TW" href="' + esc(alt("zh")) + '"><link rel="alternate" hreflang="x-default" href="' + esc(alt("en")) + '">') +
+    (noindex || !both ? "" : '<link rel="alternate" hreflang="en" href="' + esc(alt("en")) + '"><link rel="alternate" hreflang="zh-Hant-TW" href="' + esc(alt("zh")) + '"><link rel="alternate" hreflang="x-default" href="' + esc(alt("en")) + '">') +
+    '<meta name="google-site-verification" content="' + GSC_TOKEN + '">' +
+    (noindex ? "" : '<meta name="robots" content="index,follow,max-image-preview:large">') +
+    (both || noindex ? "" : '<meta name="ps-no-zh" content="1">') + '<meta name="theme-color" content="#1d1b2e"><meta property="og:site_name" content="PixelSnap">' +
+    '<meta property="og:image" content="' + esc(o.origin + "/og.png") + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' +
+    '<meta property="og:image:alt" content="PixelSnap: fix AI pixel art, convert images to pixel art, export sprite sheets">' +
+    '<meta name="twitter:image" content="' + esc(o.origin + "/og.png") + '">' +
     '<meta property="og:type" content="website"><meta property="og:title" content="' + esc(title) + '">' +
     '<meta property="og:description" content="' + esc(desc) + '"><meta property="og:url" content="' + esc(url) + '">' +
-    '<meta property="og:locale" content="' + (o.lang === "zh" ? "zh_TW" : "en_US") + '"><meta name="twitter:card" content="summary">' +
+    '<meta property="og:locale" content="' + (o.lang === "zh" ? "zh_TW" : "en_US") + '"><meta name="twitter:card" content="summary_large_image">' +
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css">' +
     (extraHead || "") + '</head><body data-page="' + esc(path) + '">' +
     '<header class="nav"><a class="brand" href="' + href(o, "/") + '">▦ PixelSnap</a><nav>' +
     '<a href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始轉換") + "</a>" +
     '<a href="' + href(o, "/ai-pixel-art-fix") + '">' + t(o, "Fix AI pixel art", "AI 像素圖修復") + "</a>" +
+    '<a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a>" +
     '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a>" +
-    '<a class="lang" data-lang="' + other + '" href="' + localPath(other, path) + '" hreflang="' + (other === "zh" ? "zh-Hant-TW" : "en") + '">' + (other === "zh" ? "中文" : "English") + "</a></nav></header>" +
+    '<a class="lang" data-lang="' + other + '" href="' + otherHref + '"' + (both ? ' hreflang="' + (other === "zh" ? "zh-Hant-TW" : "en") + '"' : "") + ">" + (other === "zh" ? "中文" : "English") + "</a></nav></header>" +
     "<main>" + body + "</main>" +
     "<footer><p>© 2026 PixelSnap · " +
     '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a> · " +
+    '<a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a> · " +
     '<a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "Engine export", "引擎匯出") + "</a> · " +
     '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a> · " +
     '<a href="' + href(o, "/privacy") + '">' + t(o, "Privacy", "隱私權政策") + "</a> · " +
@@ -74,6 +92,11 @@ function home(o) {
     "<div class=card><h3>🎨 " + t(o, "Palette lock", "限定調色盤") + "</h3><p>" + t(o, "PICO-8, Game Boy, NES, CGA, Endesga 32, your own HEX list, or a deterministic auto palette (same image = same colours every time).", "PICO-8、Game Boy、NES、CGA、Endesga 32、自訂 HEX，或固定結果的自動調色盤（同一張圖每次顏色一樣）。") + "</p></div>" +
     "<div class=card><h3>🗂️ " + t(o, "Sprite sheets for your engine", "可直接匯入引擎的精靈圖") + "</h3><p>" + t(o, "Batch-convert frames with one shared palette, optional padding and trim, and download a ZIP with the PNG, an Aseprite-format JSON (Phaser, Godot/Unity importers), a Godot 4 SpriteFrames .tres and Unity Sprite Editor slice settings.", "多張影格共用同一組調色盤，可設定 padding 與裁切透明邊，下載 ZIP：PNG、Aseprite 格式 JSON（Phaser 及 Godot／Unity 匯入外掛可讀）、Godot 4 SpriteFrames .tres，以及 Unity Sprite Editor 切圖設定。") + ' <a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "How to import", "匯入說明") + "</a></p></div>" +
     "</section>" +
+    '<section class="card"><h2>' + t(o, "Guides", "教學") + '</h2><ul class="rel">' +
+    (o.lang === "zh"
+      ? ["image-to-pixel-art", "png-to-pixel-art-32x32", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"].map((s) => '<li><a href="/zh-tw/' + s + '">' + GUIDES[s].zh.h + "</a></li>").join("")
+      : ["image-to-pixel-art", "midjourney-pixel-art-fix", "pixel-art-mixels", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"].map((s) => '<li><a href="/' + s + '">' + GUIDES[s].en.h + "</a></li>").join("")) +
+    '</ul><p><a href="' + href(o, "/guides") + '">' + t(o, "All guides", "所有教學") + "</a></p></section>" +
     '<section class="card"><h2>' + t(o, "Free vs Pro", "免費版 vs Pro") + "</h2>" + planTable(o) + "</section>" +
     '<section class="card faq"><h2>' + t(o, "FAQ", "常見問題") + "</h2>" +
     "<h3>" + t(o, "Are my images uploaded?", "圖片會被上傳嗎？") + "</h3><p>" + t(o, "No. All image processing happens in your browser. The server only counts exports (with irreversible hashes).", "不會。所有影像處理都在瀏覽器裡完成，伺服器只記錄匯出次數（不可還原的雜湊值）。") + "</p>" +
@@ -155,7 +178,8 @@ function guide(o) {
     "<h2>The three problems</h2><ol><li><b>Off-grid cells</b>: the fake pixel size is fractional (for example 12.6 px) and slightly uneven.</li><li><b>Mixels</b>: cells of different sizes in one image, and soft anti-aliased edges.</li><li><b>Too many colours</b>: anti-aliasing and JPEG compression turn a 16-colour sprite into thousands of colours.</li></ol>" +
     "<h2>The fix, step by step</h2><ol><li>Find the true cell size and offset on both axes. PixelSnap measures where colour edges occur and picks the largest cell size that explains almost all of them, so it does not lock onto 2× or 3× the real size.</li><li>Snap each grid line to the nearest real edge, so a drifting grid is still sampled cell by cell.</li><li>Take each cell's dominant colour (not the average), so edges stay crisp.</li><li>Lock the result to a palette (PICO-8, Endesga 32 or an auto palette) so a whole asset set matches.</li><li>Export at an integer scale and disable filtering in the engine (Godot: Texture Filter = Nearest; Unity: Filter Mode = Point, Compression = None).</li></ol>" +
     "<h2>Limits</h2><p>Grid detection needs a visible grid. Photos, painterly images and very small or heavily blurred AI images fall back to normal downscaling, and you get a message telling you so.</p>" +
-    '<p><a class="btn" href="/app">Fix an image now (free)</a></p></article>');
+    '<h2>Go deeper</h2><ul><li><a href="/midjourney-pixel-art-fix">Fix Midjourney pixel art: a step-by-step workflow</a></li><li><a href="/pixel-art-mixels">Mixels: what they are and how to remove them</a></li><li><a href="/ai-pixel-art-too-many-colors">Reduce an AI sprite to a clean palette</a></li><li><a href="/pixel-art-grid-detection">How the grid detection works and where it fails</a></li><li><a href="/guides">All guides</a></li></ul>' +
+    '<p><a class="btn" href="/app?gridfix=1">Fix an image now (free)</a></p></article>');
   return layout(o, "/ai-pixel-art-fix", "AI 生成的像素圖為什麼糊糊的？教你修成真正的像素圖｜PixelSnap",
     "AI 產生的像素風圖片常有混像素（mixels）、網格不齊、顏色太多。說明原因與修復步驟，並用 PixelSnap 自動偵測網格、統一調色盤。",
     '<article class="card prose"><h1>AI 生成的像素圖為什麼糊糊的？怎麼修成真正的像素圖</h1>' +
@@ -163,7 +187,7 @@ function guide(o) {
     "<h2>三個常見問題</h2><ol><li><b>網格不齊</b>：假像素的大小是小數（例如 12.6 px），而且不完全一致。</li><li><b>混像素（mixels）</b>：同一張圖裡出現不同大小的像素與柔邊。</li><li><b>顏色過多</b>：抗鋸齒和 JPEG 壓縮讓 16 色的圖變成上千色。</li></ol>" +
     "<h2>修復步驟</h2><ol><li>找出兩個方向真正的格子大小與偏移。PixelSnap 會分析顏色邊緣出現的位置，選出「能解釋幾乎所有邊緣的最大格子」，不會誤抓成 2 倍或 3 倍大。</li><li>把每條格線吸附到最近的實際邊緣，格子飄移時也能逐格取樣。</li><li>每一格取主色而不是平均色，避免邊緣變髒。</li><li>套用固定調色盤（PICO-8、Endesga 32 或自動調色盤），統一整套素材。</li><li>以整數倍放大匯出，並在引擎裡關閉濾波（Godot：Texture Filter = Nearest；Unity：Filter Mode = Point、Compression = None）。</li></ol>" +
     "<h2>限制</h2><p>網格偵測需要圖裡看得出格子。照片、繪畫風格、太小或太糊的 AI 圖會改用一般縮放，畫面上會提示你。</p>" +
-    '<p><a class="btn" href="/zh-tw/app">免費試試看</a></p></article>');
+    '<p>更多教學：<a href="/zh-tw/guides">像素圖教學總覽</a>、<a href="/zh-tw/image-to-pixel-art">圖片轉像素圖</a>、<a href="/zh-tw/sprite-sheet-maker">精靈圖製作</a>。</p><p><a class="btn" href="/zh-tw/app?gridfix=1">免費試試看</a></p></article>');
 }
 
 function exportGuide(o) {
@@ -174,8 +198,9 @@ function exportGuide(o) {
     "<ul><li><code>pixelsnap_sheet.png</code></li><li><code>pixelsnap_sheet.json</code> – " + t(o, "Aseprite “Array” JSON (frame rects, durations, a frame tag). Phaser loads it as a texture atlas; Godot and Unity importer plugins for Aseprite JSON can read it.", "Aseprite「Array」格式 JSON（影格座標、時長、frame tag）。Phaser 可當 atlas 載入，Godot／Unity 的 Aseprite JSON 匯入外掛也能讀。") + "</li>" +
     "<li><code>pixelsnap_sheet.tres</code> – " + t(o, "Godot 4 SpriteFrames resource, one animation named <code>default</code>.", "Godot 4 SpriteFrames 資源，含一個名為 <code>default</code> 的動畫。") + "</li>" +
     "<li><code>IMPORT-UNITY.txt</code> – " + t(o, "the exact Sprite Editor settings for this sheet.", "這張精靈圖對應的 Sprite Editor 設定。") + "</li></ul>" +
-    "<h2>Godot 4</h2><ol><li>" + t(o, "Copy the PNG and the .tres into the root of your project (<code>res://</code>). If you put them in a sub-folder, open the .tres in a text editor and change <code>path=\"res://pixelsnap_sheet.png\"</code>.", "把 PNG 和 .tres 放到專案根目錄（<code>res://</code>）。如果放在子資料夾，用文字編輯器把 .tres 裡的 <code>path=\"res://pixelsnap_sheet.png\"</code> 改成實際路徑。") + "</li><li>" + t(o, "Add an AnimatedSprite2D, set Sprite Frames to the .tres and press play.", "新增 AnimatedSprite2D，把 Sprite Frames 設成這個 .tres 即可播放。") + "</li><li>" + t(o, "Project Settings → Rendering → Textures → Default Texture Filter = Nearest.", "專案設定 → Rendering → Textures → Default Texture Filter = Nearest。") + "</li></ol>" +
+    "<h2>Godot 4</h2><ol><li>" + t(o, "Copy the PNG and the .tres into the root of your project (<code>res://</code>). If you put them in a sub-folder, open the .tres in a text editor and change <code>path=\"res://pixelsnap_sheet.png\"</code>.", "把 PNG 和 .tres 放到專案根目錄（<code>res://</code>）。如果放在子資料夾，用文字編輯器把 .tres 裡的 <code>path=\"res://pixelsnap_sheet.png\"</code> 改成實際路徑。") + "</li><li>" + t(o, "Add an AnimatedSprite2D, set Sprite Frames to the .tres and press play.", "新增 AnimatedSprite2D，把 Sprite Frames 設成這個 .tres 即可播放。") + "</li><li>" + t(o, "Project Settings → Rendering → Textures → Canvas Textures → Default Texture Filter = Nearest.", "專案設定 → Rendering → Textures → Canvas Textures → Default Texture Filter = Nearest。") + "</li></ol>" +
     "<h2>Unity</h2><ol><li>" + t(o, "Import the PNG. Texture Type = Sprite (2D and UI), Sprite Mode = Multiple, Filter Mode = Point, Compression = None.", "匯入 PNG。Texture Type = Sprite (2D and UI)、Sprite Mode = Multiple、Filter Mode = Point、Compression = None。") + "</li><li>" + t(o, "Sprite Editor → Slice → Grid By Cell Size, then enter the Pixel Size and Padding from IMPORT-UNITY.txt (Offset 0, 0).", "Sprite Editor → Slice → Grid By Cell Size，填入 IMPORT-UNITY.txt 裡的 Pixel Size 與 Padding（Offset 0, 0）。") + "</li><li>" + t(o, "Unity has no built-in importer for JSON atlases; the JSON is only needed if you use a third-party Aseprite/TexturePacker JSON importer.", "Unity 沒有內建 JSON atlas 匯入；只有使用第三方 Aseprite／TexturePacker JSON 匯入工具時才需要 JSON。") + "</li></ol>" +
+    '<p>' + t(o, "Step-by-step engine guides: ", "各引擎教學：") + '<a href="' + href(o, "/sprite-sheet-maker") + '">' + t(o, "sprite sheet maker", "精靈圖製作") + '</a>, <a href="' + href(o, "/godot-4-spriteframes-import") + '">Godot 4</a>' + (o.lang === "en" ? ', <a href="/unity-sprite-sheet-slicing">Unity</a>, <a href="/aseprite-json-sprite-sheet">Aseprite JSON</a>, <a href="/phaser-aseprite-atlas">Phaser</a>' : "") + '.</p>' +
     '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Make a sprite sheet", "製作精靈圖") + "</a></p></article>");
 }
 
@@ -216,6 +241,51 @@ function terms(o) {
     "<li><b>" + t(o, "Governing law", "準據法") + "</b>: " + t(o, "the laws of Taiwan (Republic of China).", "中華民國法律。") + "</li></ol></article>");
 }
 
+// ---------- programmatic landing pages ----------
+const guideTitle = (g, o) => g[o.lang].h;
+function swatches(name) {
+  return '<ul class="sw">' + (PALETTES[name] || []).map((h) => "<li><i style=\"background:#" + h + "\"></i><code>#" + h.toUpperCase() + "</code></li>").join("") + "</ul>";
+}
+function ldGuide(o, path, g) {
+  const url = o.origin + href(o, path);
+  return '<script type="application/ld+json">' + JSON.stringify([
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: "PixelSnap", item: o.origin + href(o, "/") },
+      { "@type": "ListItem", position: 2, name: t(o, "Guides", "教學"), item: o.origin + href(o, "/guides") },
+      { "@type": "ListItem", position: 3, name: g.h, item: url }] },
+    { "@context": "https://schema.org", "@type": "Article", headline: g.h, description: g.d, inLanguage: o.lang === "zh" ? "zh-TW" : "en", mainEntityOfPage: url, dateModified: UPDATED, author: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" }, publisher: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" } }
+  ]) + "<\/script>";
+}
+function guidePage(o, slug) {
+  const entry = GUIDES[slug], g = entry && entry[o.lang];
+  if (!g) return null;
+  const path = "/" + slug;
+  const body = g.body.join("\n").replace(/\{\{swatches:(\w+)\}\}/g, (_, n) => swatches(n));
+  const cta = href(o, "/app") + (g.preset ? "?" + g.preset : "");
+  const rel = (g.rel || []).filter((s) => (GUIDES[s] && GUIDES[s][o.lang]) || (o.lang === "en" && STATIC_GUIDES[s]));
+  const relLink = (s) => GUIDES[s] ? [GUIDES[s][o.lang].h, GUIDES[s][o.lang].d] : [STATIC_GUIDES[s][o.lang].h, STATIC_GUIDES[s][o.lang].d];
+  return layout(o, path, g.t, g.d,
+    '<article class="card prose guide"><nav class="crumbs" aria-label="breadcrumb"><a href="' + href(o, "/") + '">PixelSnap</a> › <a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a></nav>" +
+    "<h1>" + esc(g.h) + '</h1><p class="lead">' + g.lead + '</p><p><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a></p>" +
+    body +
+    '<h2>' + t(o, "FAQ", "常見問題") + "</h2>" + g.faq.map((f) => "<h3>" + esc(f[0]) + "</h3><p>" + f[1] + "</p>").join("") +
+    (rel.length ? "<h2>" + t(o, "Related guides", "相關教學") + '</h2><ul class="rel">' + rel.map((s) => { const r = relLink(s); return '<li><a href="' + href(o, "/" + s) + '">' + esc(r[0]) + "</a><br><small>" + esc(r[1]) + "</small></li>"; }).join("") + "</ul>" : "") +
+    '<p class="ctabox"><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a> <small>" + t(o, "Free in your browser. Nothing is uploaded.", "瀏覽器內免費使用，圖片不會上傳。") + "</small></p></article>",
+    ldGuide(o, path, g));
+}
+function guidesHub(o) {
+  const items = (slugs) => slugs.map((s) => {
+    const e = GUIDES[s] ? GUIDES[s][o.lang] : STATIC_GUIDES[s][o.lang];
+    if (!e) return "";
+    return '<li><a href="' + href(o, "/" + s) + '">' + esc(e.h) + "</a><br><small>" + esc(e.d) + "</small></li>";
+  }).join("");
+  return layout(o, "/guides", t(o, "Pixel art guides: AI pixel art fixes, palettes, sprite sheets, engine import | PixelSnap", "像素圖教學：AI 像素圖修復、調色盤、精靈圖與引擎匯入｜PixelSnap"),
+    t(o, "Practical guides for converting images to pixel art, fixing AI-generated pixel art, choosing palettes and dithering, and importing sprite sheets into Godot, Unity, Aseprite and Phaser.", "把圖片轉成像素圖、修復 AI 像素圖、選調色盤與抖色，以及把精靈圖匯入 Godot、Unity、Aseprite 與 Phaser 的實用教學。"),
+    '<article class="card prose"><h1>' + t(o, "Pixel art guides", "像素圖教學") + "</h1><p>" + t(o, "Every guide uses the free PixelSnap tool in your browser and gives concrete settings you can copy.", "每篇教學都使用瀏覽器裡的 PixelSnap 工具，並提供可直接套用的設定值。") + "</p>" +
+    GROUPS.map((gr) => { const li = items(gr.slugs); return li ? "<h2>" + esc(gr[o.lang]) + '</h2><ul class="rel">' + li + "</ul>" : ""; }).join("") +
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + "</a></p></article>");
+}
+
 function notFound(o) {
   return layout(o, "/404", t(o, "Page not found – PixelSnap", "找不到頁面｜PixelSnap"), "404", '<section class="card"><h1>' + t(o, "Page not found", "找不到這個頁面") + '</h1><p><a href="' + href(o, "/") + '">' + t(o, "Home", "回首頁") + "</a></p></section>", '<meta name="robots" content="noindex">');
 }
@@ -233,6 +303,7 @@ export function renderPage(path, o) {
     case "/privacy": return privacy(o);
     case "/terms": return terms(o);
     case "/404": return notFound(o);
-    default: return null;
+    case "/guides": return guidesHub(o);
+    default: return /^\/[a-z0-9-]+$/.test(path) ? guidePage(o, path.slice(1)) : null;
   }
 }

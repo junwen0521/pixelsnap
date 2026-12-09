@@ -12,7 +12,7 @@
   (function () {
     var saved = store.get("ps_lang"), path = location.pathname;
     var wantZh = saved ? saved === "zh" : (navigator.languages && navigator.languages[0] || navigator.language || "").toLowerCase().indexOf("zh") === 0;
-    if (!saved && wantZh && !ZH && !/^\/zh-tw(\/|$)/.test(path)) location.replace("/zh-tw" + (path === "/" ? "" : path) + location.search + location.hash);
+    if (!saved && wantZh && !ZH && !/^\/zh-tw(\/|$)/.test(path) && !document.querySelector('meta[name="ps-no-zh"]')) location.replace("/zh-tw" + (path === "/" ? "" : path) + location.search + location.hash);
   })();
 
   var license = store.get(LS_KEY) || "";
@@ -470,5 +470,16 @@
   });
   $("deact").addEventListener("click", function () { license = ""; store.del(LS_KEY); msg(T("License key removed.", "已移除授權碼")); refreshStatus(); });
   if (window.__PIXELSNAP_TEST__) window.__PIXELSNAP_TEST__({ detectGrid: detectGrid, layoutSheet: layoutSheet, zip: zip });
+  // Deep-link presets from the guides, e.g. /app?width=32&palette=pico8&dither=bayer&gridfix=1&outline=1&scale=4
+  (function () {
+    var q = new URLSearchParams(location.search), has = function (id, v) { return [].some.call($(id).options, function (o) { return o.value === v; }); };
+    var w = +q.get("width"); if (w >= 8 && w <= 256) { $("width").value = w; $("wv").textContent = w; }
+    var s = +q.get("scale"); if (s >= 1 && s <= 16) { $("scale").value = s; $("sv").textContent = s; }
+    var pal = q.get("palette"); if (pal && has("palette", pal)) $("palette").value = pal;
+    var dit = q.get("dither"); if (dit && has("dither", dit)) $("dither").value = dit;
+    if (q.get("gridfix") === "1") $("gridfix").checked = true;
+    if (q.get("outline") === "1") $("outline").checked = true;
+    $("ncolWrap").hidden = $("palette").value !== "autoN"; $("customWrap").hidden = $("palette").value !== "custom";
+  })();
   refreshStatus();
 })();

@@ -28,3 +28,11 @@ fieldset{border:1px solid #3b3657;border-radius:8px;padding:8px;display:flex;fle
 .nav nav{display:flex;flex-wrap:wrap;gap:4px 16px}.nav nav a{margin-left:0}.nav .lang{border:1px solid #5a5480;border-radius:6px;padding:0 8px}
 @media(max-width:600px){main{padding:12px}.nav{padding:10px 12px}.cmp{font-size:13px}.cmp td,.cmp th{padding:6px 4px}.hero{padding:20px 4px}.price .amt{font-size:28px}}
 .cmp{display:block;overflow-x:auto}.prose code{font-size:14px;word-break:break-all}
+
+.prose h2{margin-top:1.6em}.prose .lead{font-size:18px;color:#d8d3ea}.crumbs{font-size:13px;color:#9a94b3}.crumbs a{color:#9a94b3}
+pre{background:#16141f;border:1px solid #2f2b4a;border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.5;tab-size:2}
+.prose pre code{background:none;padding:0;font-size:13px;word-break:normal}
+.sw{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.sw li{display:flex;align-items:center;gap:6px}.sw i{width:28px;height:28px;border-radius:4px;border:1px solid #3b3657;flex:none}.sw code{font-size:12px;padding:2px 5px}
+.rel{padding-left:18px}.rel li{margin:8px 0}.rel small{color:#9a94b3}.ctabox{margin-top:28px;padding-top:16px;border-top:1px solid #2f2b4a}
+.guide table.cmp td,.guide table.cmp th{vertical-align:top}

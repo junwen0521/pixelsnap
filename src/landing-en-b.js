@@ -1,0 +1,407 @@
+// English landing pages, part B (palettes, dithering, sprite sheets, engines).
+export default {
+'pico-8-palette-converter': { en: {
+  t: 'PICO-8 Palette Converter: Image to 16-Colour PICO-8 Pixel Art',
+  d: 'Convert any image to the PICO-8 16-colour palette in your browser. Hex values, recommended widths and how to bring the result into the PICO-8 sprite sheet.',
+  h: 'Convert an image to the PICO-8 palette',
+  lead: 'PICO-8 is a fantasy console with a 128×128 screen and a fixed 16-colour palette. PixelSnap can lock any image to exactly those colours, so you can preview how a picture will look on the console, or prepare sprites before you import them.',
+  body: [
+  '<h2>The 16 colours</h2>',
+  '{{swatches:pico8}}',
+  '<h2>Steps</h2>',
+  '<ol>',
+  '<li>Open the <a href="/app">tool</a> and drop in your image.</li>',
+  '<li>Set <b>Palette</b> to <i>PICO-8 (16)</i>. This palette is available in the free plan.</li>',
+  '<li>Choose the width: 32 or 64 for a sprite or an icon; the full 128 for a whole screen or sprite sheet (widths above 64 need Pro).</li>',
+  '<li>Choose dithering. PICO-8 art often uses a checkerboard or Bayer pattern for mid-tones; the Bayer 4×4 option approximates this.</li>',
+  '<li>Export, then bring the PNG into PICO-8 (see below).</li>',
+  '</ol>',
+  '<h2>Recommended settings</h2>',
+  '<table class="cmp"><tr><th>Goal</th><th>Width</th><th>Dithering</th></tr>',
+  '<tr><td>8×8 or 16×16 tile</td><td>8 or 16</td><td>None</td></tr>',
+  '<tr><td>Character sprite</td><td>16–32</td><td>None</td></tr>',
+  '<tr><td>Title screen or illustration</td><td>64–128 (128 needs Pro)</td><td>Bayer</td></tr>',
+  '<tr><td>A photo, to see how it would look</td><td>64</td><td>Bayer</td></tr>',
+  '</table>',
+  '<h2>Getting it into PICO-8</h2>',
+  '<p>PICO-8 has an <code>IMPORT</code> command that loads a PNG into the sprite sheet, matching its colours to the palette; see the PICO-8 manual for the options. A sprite sheet is 128×128 pixels made of 8×8 sprites, so export a PNG with a width that is a multiple of 8 and place it on a 128-wide canvas. Because PixelSnap already uses the exact palette, you see in the preview what the console will show.</p>',
+  '<h2>Things to watch</h2>',
+  '<ul>',
+  '<li>The palette has few neutral tones, so photos of people often look green or pink. Raise the contrast of the source first and compare with and without dithering.</li>',
+  '<li>PICO-8 also has an extended “secret” palette of 16 more colours that is not included here. Use a Custom HEX list (Pro) if you want it.</li>',
+  '</ul>'
+  ],
+  faq: [
+  ['Is the PICO-8 palette free in PixelSnap?','Yes, together with the automatic 8-colour palette and Game Boy. Other palettes need Pro.'],
+  ['Can I fix AI-generated PICO-8 style art?','Yes: tick AI pixel art grid fix, then choose the PICO-8 palette. See <a href="/ai-pixel-art-fix">fixing AI pixel art</a>.'],
+  ['Does PixelSnap export a .p8 cartridge?','No, it exports a PNG. You import it into PICO-8 yourself.']
+  ],
+  rel: ['pixel-art-dithering','pixel-art-canvas-sizes','endesga-32-palette-pixel-art','game-boy-pixel-art-converter'],
+  cta: 'Convert to PICO-8', preset: 'width=64&palette=pico8&dither=bayer'
+}},
+
+'game-boy-pixel-art-converter': { en: {
+  t: 'Game Boy Pixel Art Converter: Image to the 4-Shade Green Palette',
+  d: 'Convert images to the four-shade Game Boy palette in your browser, with the exact hex values, sprite sizes and dithering settings that suit 160×144.',
+  h: 'Game Boy pixel art converter',
+  lead: 'The original Game Boy shows four shades on a 160×144 screen. Good Game Boy art uses contrast and dithering to suggest more than four tones. PixelSnap maps any image to the four-shade green palette and previews the result.',
+  body: [
+  '<h2>The four shades</h2>',
+  '{{swatches:gameboy}}',
+  '<p>These are the widely used greenish values for the original Game Boy screen. Other looks (grey Pocket-style, or your own tints) are possible with a Custom HEX palette in Pro.</p>',
+  '<h2>Steps</h2>',
+  '<ol>',
+  '<li>Open the <a href="/app">tool</a> and drop in your image.</li>',
+  '<li>Set <b>Palette</b> to <i>Game Boy (4)</i> (free).</li>',
+  '<li>Set <b>Dithering</b> to <i>Bayer 4×4</i> for photos, <i>None</i> for flat artwork.</li>',
+  '<li>Choose a width. For sprites use 8 or 16 (the Game Boy draws sprites as 8×8 or 8×16); for a full screen use 160, which needs Pro. Up to 64 is free.</li>',
+  '<li>Export at ×4 (the free maximum; Pro goes to ×16) for a sharp preview, and ×1 for the actual asset.</li>',
+  '</ol>',
+  '<h2>Tips for four shades</h2>',
+  '<ul>',
+  '<li><b>Boost contrast before converting.</b> The darkest and lightest areas of your image should hit the darkest and lightest shades; mid-tones are what dithering is for.</li>',
+  '<li><b>Use ordered (Bayer) dithering, not error diffusion,</b> for animations: the pattern stays still from frame to frame, while error diffusion crawls. See <a href="/pixel-art-dithering">dithering explained</a>.</li>',
+  '<li><b>Keep the outline darkest.</b> With the Outline option on a transparent sprite, the border takes the darkest palette colour.</li>',
+  '<li><b>Mind the tile grid.</b> The Game Boy builds everything from 8×8 tiles, so keep sprite sizes multiples of 8 if you plan to run on real hardware tools such as GB Studio or GBDK.</li>',
+  '</ul>'
+  ],
+  faq: [
+  ['What is the screen size of the Game Boy?','160×144 pixels with four shades of green-grey.'],
+  ['Can I get a 160×144 full-screen image?','Yes, with Pro: set the width to 160 and crop the source to 10:9 first, or accept the aspect ratio the source has.'],
+  ['Is this a Game Boy Color converter?','No. The Color has a larger palette and per-tile palettes. Use a fixed palette such as <a href="/endesga-32-palette-pixel-art">Endesga 32</a> or a custom list instead.']
+  ],
+  rel: ['pixel-art-dithering','pixel-art-canvas-sizes','pico-8-palette-converter','nes-palette-pixel-art'],
+  cta: 'Convert to Game Boy', preset: 'width=64&palette=gameboy&dither=bayer'
+}},
+
+'nes-palette-pixel-art': { en: {
+  t: 'NES Palette Pixel Art: Convert Images to NES-Style Colours',
+  d: 'Map an image to an NES-style colour list, learn what the real NES restricts (8×8 tiles, 3 colours per palette) and which settings keep the look credible.',
+  h: 'NES-style pixel art from any image',
+  lead: 'The NES used a fixed set of system colours but limited how many a single sprite or background area could use. PixelSnap maps your image to a common NES colour list. It does not enforce the console’s per-tile limits, so treat the result as “NES colours”, not as a guaranteed NES-legal graphic.',
+  body: [
+  '<h2>The colour list used</h2>',
+  '{{swatches:nes}}',
+  '<p>The NES has no single official RGB palette; emulators and tools use slightly different approximations. This list is a common one.</p>',
+  '<h2>What the hardware really limits</h2>',
+  '<table class="cmp"><tr><th>Part</th><th>Limit</th></tr>',
+  '<tr><td>Screen</td><td>256×240</td></tr>',
+  '<tr><td>Tiles</td><td>8×8 pixels</td></tr>',
+  '<tr><td>Sprite colours</td><td>Each sprite uses one of four palettes of three colours, plus transparency</td></tr>',
+  '<tr><td>Background colours</td><td>Four palettes of three colours plus a shared background colour; a 16×16 pixel area shares one palette</td></tr>',
+  '</table>',
+  '<p>For art that is genuinely NES-legal, reduce your image to 3 colours plus transparency per sprite and check the result in a NES-specific editor. PixelSnap helps with the first step: finding a believable colour mapping.</p>',
+  '<h2>Steps</h2>',
+  '<ol>',
+  '<li>Open the <a href="/app">tool</a> and drop in your image. The NES palette is a Pro option.</li>',
+  '<li>Set <b>Palette</b> to <i>NES</i>, width to 32 or 64 for a sprite, 128–256 for a full screen.</li>',
+  '<li>Use <b>Bayer</b> dithering sparingly; the NES look relies on flat colour with hard edges.</li>',
+  '<li>If the result has more than three colours per sprite and you need it legal, switch to <b>Auto N</b> (Pro) with N = 3 or 4 and recolour with the NES list manually.</li>',
+  '</ol>',
+  '<h2>Look and feel</h2>',
+  '<ul><li>Strong outlines in black, flat fills, no gradients.</li><li>Skin tones are limited; pink and orange from the list work best.</li><li>256 px wide full-screen art is Pro; free exports stop at 64.</li></ul>'
+  ],
+  faq: [
+  ['Why do my colours differ from my emulator’s?','Emulators ship different NES palettes. Use a Custom HEX list (Pro) to match yours.'],
+  ['Is the output NES-legal?','Not necessarily. PixelSnap restricts colours to the list, but not the three-colours-per-sprite or per-tile palette rules.']
+  ],
+  rel: ['game-boy-pixel-art-converter','pico-8-palette-converter','pixel-art-canvas-sizes','pixel-art-dithering'],
+  cta: 'Convert to NES colours', preset: 'width=64&palette=nes&dither=none'
+}},
+
+'endesga-32-palette-pixel-art': { en: {
+  t: 'Endesga 32 Palette: Convert Images and AI Art to EDG32 Colours',
+  d: 'The 32-colour Endesga palette in hex, when it is a good choice and how to lock any image or AI-generated sprite to it in your browser.',
+  h: 'Endesga 32 (EDG32) palette converter',
+  lead: 'Endesga 32 is a 32-colour palette created by ENDESGA and popular for general-purpose pixel art: it has warm earth tones, saturated accents and a readable ramp of cool darks. Locking a whole asset set to one palette like this is the quickest way to make mixed sources look like one game.',
+  body: [
+  '<h2>The 32 colours</h2>',
+  '{{swatches:endesga32}}',
+  '<h2>Why use a shared palette</h2>',
+  '<ul>',
+  '<li><b>Consistency.</b> Characters from different sources (hand-drawn, AI, photo-based) feel like one set.</li>',
+  '<li><b>Fast iteration.</b> You never choose colours; you choose from 32.</li>',
+  '<li><b>Palette swaps and shaders.</b> Index-based tricks need a known list.</li>',
+  '</ul>',
+  '<h2>Steps</h2>',
+  '<ol>',
+  '<li>Open the <a href="/app">tool</a> and drop in an image; for AI art tick <b>AI pixel art grid fix</b> first.</li>',
+  '<li>Set <b>Palette</b> to <i>Endesga 32</i> (Pro).</li>',
+  '<li>Leave dithering off for sprites, or use Bayer for backgrounds with gradients.</li>',
+  '<li>For a series of images, use the same settings for every image.</li>',
+  '</ol>',
+  '<h2>Strengths and weaknesses</h2>',
+  '<table class="cmp"><tr><th>Good at</th><th>Weak at</th></tr>',
+  '<tr><td>Fantasy, medieval and nature scenes; characters with warm skin tones</td><td>Neon and pastel themes, which need more saturated or lighter colours</td></tr>',
+  '<tr><td>Dark dungeons and night scenes (a long ramp of dark blues)</td><td>Photographic skies with subtle gradients</td></tr>',
+  '</table>',
+  '<p>If the palette does not fit the image, look for another palette on a palette site such as Lospec and paste its hex values into <b>Custom HEX</b> (Pro).</p>'
+  ],
+  faq: [
+  ['Is this palette free?','Endesga 32 is part of the Pro plan in PixelSnap. PICO-8, Game Boy and an automatic 8-colour palette are free.'],
+  ['Can I use another palette?','Yes: Custom HEX accepts any list separated by spaces or commas.']
+  ],
+  rel: ['ai-pixel-art-too-many-colors','pico-8-palette-converter','midjourney-pixel-art-fix','pixel-art-dithering'],
+  cta: 'Use Endesga 32', preset: 'palette=endesga32'
+}},
+
+'pixel-art-dithering': { en: {
+  t: 'Pixel Art Dithering: Bayer vs Floyd–Steinberg vs None',
+  d: 'What dithering does in pixel art, how ordered Bayer and error-diffusion Floyd–Steinberg differ, and which one to use for sprites, animation and backgrounds.',
+  h: 'Dithering in pixel art: which type to use',
+  lead: 'With a small palette, smooth gradients turn into visible bands. Dithering fakes the missing shades by mixing two palette colours in a pattern. There are three practical choices: none, ordered (Bayer) and error diffusion (Floyd–Steinberg).',
+  body: [
+  '<h2>The three options</h2>',
+  '<table class="cmp"><tr><th>Mode</th><th>Look</th><th>Best for</th><th>Avoid for</th></tr>',
+  '<tr><td>None</td><td>Flat areas with hard colour steps</td><td>Sprites, logos, UI</td><td>Large gradients</td></tr>',
+  '<tr><td>Bayer 4×4 (ordered)</td><td>Regular crosshatch pattern</td><td>Backgrounds, animation, retro console looks</td><td>Close-up faces</td></tr>',
+  '<tr><td>Floyd–Steinberg (error diffusion)</td><td>Organic scatter, like film grain</td><td>Still images, photos</td><td>Animation frames</td></tr>',
+  '</table>',
+  '<h2>How they work</h2>',
+  '<p><b>Ordered dithering</b> adds a repeating threshold pattern to every pixel before choosing its nearest palette colour. A 4×4 Bayer matrix has 16 thresholds, so a mid-tone becomes a recognisable checkerboard-like pattern. The pattern depends only on the pixel position.</p>',
+  '<p><b>Error diffusion</b> picks the nearest colour, measures the error, and pushes it onto the pixels to the right and below (Floyd–Steinberg uses the weights 7/16, 3/16, 5/16 and 1/16). It reproduces tones more accurately, but a small change anywhere changes the pattern after it.</p>',
+  '<h2>Why animation prefers ordered dithering</h2>',
+  '<p>With ordered dithering, the same pixel position gets the same threshold in every frame, so static areas look static. With error diffusion, a tiny difference in one frame changes the scatter for the rest of the image and the dither seems to crawl. If you will animate the result or build a <a href="/sprite-sheet-maker">sprite sheet</a>, stay with none or Bayer.</p>',
+  '<h2>Practical settings</h2>',
+  '<ul>',
+  '<li>Sprites with ≤16 colours: no dithering.</li>',
+  '<li>Backgrounds on a 4 to 16 colour palette: Bayer.</li>',
+  '<li>Photos in a fixed palette (PICO-8, Game Boy): Bayer for a retro look, Floyd–Steinberg (Pro) for the most faithful tones.</li>',
+  '<li>Dither after you have chosen the final size. A pattern does not survive resizing.</li>',
+  '</ul>',
+  '<p>Dithering never adds new colours; it only arranges the ones in your palette.</p>'
+  ],
+  faq: [
+  ['Is dithering “real” pixel art?','Yes. Hand-placed dithering is a classic technique. Algorithmic dithering is a shortcut for the same effect; hand-tune important areas afterwards.'],
+  ['Is Floyd–Steinberg free in PixelSnap?','No. None and Bayer 4×4 are free; Floyd–Steinberg is part of Pro.']
+  ],
+  rel: ['pico-8-palette-converter','game-boy-pixel-art-converter','image-to-pixel-art','sprite-sheet-maker'],
+  cta: 'Compare dithering', preset: 'width=64&palette=pico8&dither=bayer'
+}},
+
+'sprite-sheet-maker': { en: {
+  t: 'Sprite Sheet Maker for Pixel Art: Godot, Aseprite, Unity',
+  d: 'Turn a set of frames into one sprite sheet PNG with a shared palette, padding, trimming and ready-made Godot .tres, Aseprite-format JSON and Unity slice settings.',
+  h: 'Sprite sheet maker for pixel art animations',
+  lead: 'A sprite sheet puts all frames of an animation into one image so a game engine can draw them with one texture. PixelSnap’s batch mode converts every frame with the same palette, lays them out, and writes the files an engine needs. Sprite sheet batch is part of the <a href="/pricing">Pro plan</a> (US$4 a month or US$29 a year).',
+  body: [
+  '<h2>Steps</h2>',
+  '<ol>',
+  '<li>Name your frames so they sort correctly: <code>walk_01.png</code>, <code>walk_02.png</code> and so on, with leading zeros.</li>',
+  '<li>Open the <a href="/app">tool</a> and select all the frames at once (or drop them together). Up to 256 files at a time.</li>',
+  '<li>Choose width, palette and dithering. The settings apply to every frame, and an automatic palette is computed across all frames, so colours do not flicker between frames.</li>',
+  '<li>Check the thumbnail strip: the order shown is the order in the sheet.</li>',
+  '<li>Set <b>Padding</b>, <b>Trim</b> and <b>FPS</b>, then export the ZIP.</li>',
+  '</ol>',
+  '<h2>What the ZIP contains</h2>',
+  '<table class="cmp"><tr><th>File</th><th>Used for</th></tr>',
+  '<tr><td><code>pixelsnap_sheet.png</code></td><td>The sheet itself.</td></tr>',
+  '<tr><td><code>pixelsnap_sheet.json</code></td><td>Aseprite “array” JSON: frame rectangles, durations and one frame tag. See <a href="/aseprite-json-sprite-sheet">Aseprite JSON</a> and <a href="/phaser-aseprite-atlas">Phaser</a>.</td></tr>',
+  '<tr><td><code>pixelsnap_sheet.tres</code></td><td>Godot 4 SpriteFrames resource. See <a href="/godot-4-spriteframes-import">Godot import</a>.</td></tr>',
+  '<tr><td><code>IMPORT-UNITY.txt</code></td><td>The exact grid settings for the Unity Sprite Editor. See <a href="/unity-sprite-sheet-slicing">Unity slicing</a>.</td></tr>',
+  '</table>',
+  '<h2>Layout rules</h2>',
+  '<ul>',
+  '<li>All frames have the same cell size. Frames fill the sheet left to right, top to bottom, in about a square arrangement (for example, 9 frames form 3 columns and 3 rows).</li>',
+  '<li><b>Padding</b> (0, 1, 2 or 4 pixels in the exported image) separates cells. Use 0 or 1 if your importer expects tight packing; 2 or more helps avoid texture bleeding when filtering is on.</li>',
+  '<li><b>Trim</b> removes the transparent border that is empty in <i>all</i> frames. Because it is shared, frames stay aligned with each other; per-frame trimming would make the character jump.</li>',
+  '<li>The whole sheet can be exported at an integer upscale (×1 to ×16). Keep ×1 if your engine will do the scaling.</li>',
+  '</ul>',
+  '<h2>When another tool is the better choice</h2>',
+  '<p>PixelSnap does not do rotation packing, multi-animation atlases or per-frame trimming. If you need a texture atlas with many separate images, use a dedicated atlas packer. If you have one animation and want clean pixel conversion plus engine files, this fits.</p>'
+  ],
+  faq: [
+  ['How many frames can I add?','Up to 256 images in one batch.'],
+  ['Can I make several animations (idle, walk) in one sheet?','Not in one export. Export each animation as its own sheet, or combine them in an editor such as Aseprite afterwards.'],
+  ['Why Pro only?','Free exports cover single images. Sprite sheet batch with engine files is the main Pro feature.']
+  ],
+  rel: ['godot-4-spriteframes-import','aseprite-json-sprite-sheet','unity-sprite-sheet-slicing','phaser-aseprite-atlas'],
+  cta: 'Make a sprite sheet', preset: 'width=32&palette=pico8&dither=none'
+}},
+
+'godot-4-spriteframes-import': { en: {
+  t: 'Import a Sprite Sheet into Godot 4 as SpriteFrames (.tres)',
+  d: 'How to use a PixelSnap sprite sheet in Godot 4: copy the PNG and .tres, set AnimatedSprite2D, fix the texture path and turn on nearest filtering for crisp pixel art.',
+  h: 'Import a sprite sheet into Godot 4 with a ready-made .tres',
+  lead: 'PixelSnap’s batch export contains a Godot 4 SpriteFrames resource. It references the sheet PNG and defines one animation named default, with an AtlasTexture region for every frame. You do not slice anything by hand. Sprite sheet batch export is part of <a href="/pricing">PixelSnap Pro</a>; the import steps below work for any sheet made of equal cells.',
+  body: [
+  '<h2>Import in four steps</h2>',
+  '<ol>',
+  '<li>Unzip <code>pixelsnap_sheet.zip</code> and copy <code>pixelsnap_sheet.png</code> and <code>pixelsnap_sheet.tres</code> into the root of your project (<code>res://</code>). Godot imports the PNG automatically.</li>',
+  '<li>Add an <b>AnimatedSprite2D</b> node to your scene.</li>',
+  '<li>In the Inspector, set <b>Sprite Frames</b> to <code>pixelsnap_sheet.tres</code> (drag it from the FileSystem dock).</li>',
+  '<li>Select the animation <code>default</code> in the SpriteFrames panel and press play, or set <b>Autoplay</b> on the AnimatedSprite2D in the Inspector.</li>',
+  '</ol>',
+  '<h2>If you put the files in a sub-folder</h2>',
+  '<p>The .tres refers to the PNG by an absolute project path. Open it in a text editor and change this line to the real location:</p>',
+  '<pre>[ext_resource type="Texture2D" path="res://sprites/hero/pixelsnap_sheet.png" id="1_sheet"]</pre>',
+  '<p>Alternatively place both files in the project root, import, and then move them with Godot’s FileSystem dock, which updates the references for you.</p>',
+  '<h2>What the file looks like</h2>',
+  '<pre>[gd_resource type="SpriteFrames" load_steps=4 format=3]\n\n[ext_resource type="Texture2D" path="res://pixelsnap_sheet.png" id="1_sheet"]\n\n[sub_resource type="AtlasTexture" id="AtlasTexture_0"]\natlas = ExtResource("1_sheet")\nregion = Rect2(0, 0, 128, 128)\n\n[sub_resource type="AtlasTexture" id="AtlasTexture_1"]\natlas = ExtResource("1_sheet")\nregion = Rect2(130, 0, 128, 128)\n\n[resource]\nanimations = [{\n"frames": [{\n"duration": 1.0,\n"texture": SubResource("AtlasTexture_0")\n}, {\n"duration": 1.0,\n"texture": SubResource("AtlasTexture_1")\n}],\n"loop": true,\n"name": &amp;"default",\n"speed": 10.0\n}]</pre>',
+  '<p>Each frame is an <code>AtlasTexture</code> with a <code>region</code> rectangle (the numbers include your padding). The animation speed is the FPS you set at export; every frame has a relative duration of 1.0.</p>',
+  '<h2>Make the pixels crisp</h2>',
+  '<ul>',
+  '<li><b>Project Settings → Rendering → Textures → Canvas Textures → Default Texture Filter = Nearest.</b> Or set <b>Texture → Filter = Nearest</b> on a single node.</li>',
+  '<li>In the Import dock, choose the <b>2D Pixel</b> preset for the PNG.</li>',
+  '<li>Use a small base resolution with a whole-number window scale (see <a href="/pixel-art-integer-scaling">integer scaling</a>).</li>',
+  '</ul>',
+  '<h2>Controlling the animation from code</h2>',
+  '<pre>extends AnimatedSprite2D\n\nfunc _ready():\n    sprite_frames.set_animation_speed("default", 12.0)\n    play("default")</pre>',
+  '<p>To split one sheet into several animations (idle, walk), duplicate the animation in the SpriteFrames panel and delete the frames you do not need.</p>'
+  ],
+  faq: [
+  ['Does this work with Godot 3?','No. The resource uses the Godot 4 format. Godot 3 needs a different SpriteFrames layout.'],
+  ['Godot says the texture cannot be found.','The path inside the .tres does not match where the PNG is. Edit the res:// path, or keep both files together in the project root.'],
+  ['Why is my sprite blurry?','Texture filtering is on. Set the default texture filter to Nearest.']
+  ],
+  rel: ['sprite-sheet-maker','pixel-art-integer-scaling','aseprite-json-sprite-sheet','unity-sprite-sheet-slicing'],
+  cta: 'Make a Godot sprite sheet', preset: 'width=32&palette=pico8&dither=none'
+}},
+
+'aseprite-json-sprite-sheet': { en: {
+  t: 'Aseprite JSON Sprite Sheet Format Explained, with Import Tips',
+  d: 'What the Aseprite array JSON contains, how PixelSnap writes it, which engines and plugins read it and how to open a sprite sheet PNG inside Aseprite.',
+  h: 'Aseprite JSON sprite sheets: format and import',
+  lead: 'Aseprite can export a sprite sheet PNG together with a JSON file that lists every frame. That JSON has become a de facto exchange format, read by Phaser and by plugins for Godot and Unity. PixelSnap writes the same structure, so you can use a sheet made from converted images the same way as one exported from Aseprite. Sprite sheet batch export is part of <a href="/pricing">PixelSnap Pro</a>; the import steps below work for any sheet made of equal cells.',
+  body: [
+  '<h2>Structure of the file</h2>',
+  '<pre>{\n  "frames": [\n    { "filename": "pixelsnap_sheet_0",\n      "frame": { "x": 0, "y": 0, "w": 128, "h": 128 },\n      "rotated": false, "trimmed": false,\n      "spriteSourceSize": { "x": 0, "y": 0, "w": 128, "h": 128 },\n      "sourceSize": { "w": 128, "h": 128 },\n      "duration": 100 }\n  ],\n  "meta": {\n    "app": "https://pixelsnap.wuyoung877.workers.dev", "version": "1.0",\n    "image": "pixelsnap_sheet.png", "format": "RGBA8888",\n    "size": { "w": 258, "h": 128 }, "scale": "1",\n    "frameTags": [ { "name": "default", "from": 0, "to": 1, "direction": "forward" } ],\n    "layers": [], "slices": []\n  }\n}</pre>',
+  '<table class="cmp"><tr><th>Field</th><th>Meaning</th></tr>',
+  '<tr><td><code>frames[].frame</code></td><td>Pixel rectangle of the frame inside the PNG.</td></tr>',
+  '<tr><td><code>frames[].duration</code></td><td>Frame time in milliseconds (1000 ÷ FPS).</td></tr>',
+  '<tr><td><code>meta.image</code></td><td>The PNG file name.</td></tr>',
+  '<tr><td><code>meta.frameTags</code></td><td>Named frame ranges; PixelSnap writes one tag called <code>default</code> over all frames.</td></tr>',
+  '</table>',
+  '<p>This is the “array” flavour (frames in a list, in order), the same shape as Aseprite’s command-line <code>--format json-array</code> output. The “hash” flavour keys frames by name instead.</p>',
+  '<h2>Who can read it</h2>',
+  '<ul>',
+  '<li><b>Phaser 3</b> loads it directly; see <a href="/phaser-aseprite-atlas">the Phaser guide</a>.</li>',
+  '<li><b>Godot</b> has community plugins that import Aseprite JSON; PixelSnap also gives you a native <a href="/godot-4-spriteframes-import">.tres</a>, which needs no plugin.</li>',
+  '<li><b>Unity</b> has no built-in importer for it; third-party importers exist. For plain Unity use the <a href="/unity-sprite-sheet-slicing">grid slice settings</a>.</li>',
+  '</ul>',
+  '<h2>Opening the sheet inside Aseprite</h2>',
+  '<p>PixelSnap does not write <code>.aseprite</code> files, and Aseprite does not read the JSON back. To edit the frames in Aseprite, open the PNG with <b>File → Import Sprite Sheet</b>, choose <b>By Rows</b>, and enter the frame width and height (they are in <code>IMPORT-UNITY.txt</code> as Pixel Size). Export with <b>padding 0</b> if your version of the dialog has no padding field. Set the frame duration in the timeline afterwards.</p>',
+  '<h2>Gotchas</h2>',
+  '<ul>',
+  '<li>The frame names are <code>pixelsnap_sheet_0</code>, <code>pixelsnap_sheet_1</code>, and so on, in sheet order.</li>',
+  '<li>Trimming in PixelSnap is shared across frames, so <code>trimmed</code> is always false and each frame has the same size.</li>',
+  '<li>If you rename the PNG, update <code>meta.image</code> too.</li>',
+  '</ul>'
+  ],
+  faq: [
+  ['Can Aseprite open the JSON?','No. Aseprite writes this JSON; it does not read it. Use the PNG with Import Sprite Sheet.'],
+  ['Can I have several animations in one JSON?','The JSON format supports several frame tags. PixelSnap writes one; you can add more by hand in the frameTags list.']
+  ],
+  rel: ['sprite-sheet-maker','phaser-aseprite-atlas','godot-4-spriteframes-import','unity-sprite-sheet-slicing'],
+  cta: 'Export Aseprite JSON', preset: 'width=32&palette=pico8&dither=none'
+}},
+
+'unity-sprite-sheet-slicing': { en: {
+  t: 'Slice a Pixel Art Sprite Sheet in Unity (Grid By Cell Size)',
+  d: 'Import a PixelSnap sprite sheet into Unity: texture settings for crisp pixels, Sprite Editor grid slicing with padding, and animation setup.',
+  h: 'Slice a pixel art sprite sheet in Unity',
+  lead: 'Unity has no built-in importer for sprite sheet JSON, but a sheet made of equal cells is easy to slice with the Sprite Editor. PixelSnap puts the exact numbers into <code>IMPORT-UNITY.txt</code> in the ZIP. Sprite sheet batch export is part of <a href="/pricing">PixelSnap Pro</a>; the import steps below work for any sheet made of equal cells.',
+  body: [
+  '<h2>Texture import settings</h2>',
+  '<table class="cmp"><tr><th>Setting</th><th>Value</th><th>Why</th></tr>',
+  '<tr><td>Texture Type</td><td>Sprite (2D and UI)</td><td>Makes the texture usable as sprites.</td></tr>',
+  '<tr><td>Sprite Mode</td><td>Multiple</td><td>Several frames in one texture.</td></tr>',
+  '<tr><td>Filter Mode</td><td>Point (no filter)</td><td>Keeps pixels sharp.</td></tr>',
+  '<tr><td>Compression</td><td>None</td><td>Block compression smudges small palettes.</td></tr>',
+  '<tr><td>Pixels Per Unit</td><td>Frame size, or your project standard</td><td>Controls the sprite size in the scene.</td></tr>',
+  '</table>',
+  '<h2>Slice the sheet</h2>',
+  '<ol>',
+  '<li>Select the PNG and click <b>Sprite Editor</b>.</li>',
+  '<li>Choose <b>Slice → Type: Grid By Cell Size</b>.</li>',
+  '<li>Enter <b>Pixel Size</b> X and Y from <code>IMPORT-UNITY.txt</code>, Offset 0, 0, and the same <b>Padding</b> you chose at export.</li>',
+  '<li>Turn on <b>Keep Empty Rects</b> so numbering stays correct when the last row is not full, then click <b>Slice</b> and <b>Apply</b>.</li>',
+  '</ol>',
+  '<p>Frames are named after the sheet with an index and are ordered left to right, top to bottom, which is also the order of the animation.</p>',
+  '<h2>Make an animation</h2>',
+  '<ol>',
+  '<li>Expand the texture in the Project window and select all the frame sprites.</li>',
+  '<li>Drag them into the Hierarchy. Unity creates a GameObject with a SpriteRenderer, an Animator and an animation clip.</li>',
+  '<li>Adjust the clip’s sample rate to the FPS you exported (for example 10).</li>',
+  '</ol>',
+  '<h2>Keep the pixels stable</h2>',
+  '<ul>',
+  '<li>Use the Pixel Perfect Camera component (from the 2D Pixel Perfect package or the URP 2D renderer) and set its reference resolution to your intended screen.</li>',
+  '<li>Place sprites on whole units to avoid subpixel shimmer.</li>',
+  '<li>Read <a href="/pixel-art-integer-scaling">integer scaling</a> for window sizes.</li>',
+  '</ul>'
+  ],
+  faq: [
+  ['Can Unity read the JSON?','Not on its own. If you use a third-party Aseprite JSON importer, the JSON file in the ZIP is what it needs.'],
+  ['Why are my sprites blurry in Unity?','Filter Mode is probably Bilinear or compression is on. Set Point (no filter) and Compression None.']
+  ],
+  rel: ['sprite-sheet-maker','aseprite-json-sprite-sheet','godot-4-spriteframes-import','pixel-art-integer-scaling'],
+  cta: 'Make a Unity sprite sheet', preset: 'width=32&palette=pico8&dither=none'
+}},
+
+'phaser-aseprite-atlas': { en: {
+  t: 'Load an Aseprite JSON Sprite Sheet in Phaser 3 (load.aseprite)',
+  d: 'Use a PixelSnap sprite sheet in Phaser 3 with load.aseprite and createFromAseprite, or as a plain texture atlas, with the pixelArt setting for crisp rendering.',
+  h: 'Phaser 3: load an Aseprite JSON sprite sheet',
+  lead: 'Phaser 3 reads the Aseprite array JSON that PixelSnap writes, including frame durations and frame tags. From 3.60 on there are dedicated helpers; an older Phaser can use the same files as a generic texture atlas. Sprite sheet batch export is part of <a href="/pricing">PixelSnap Pro</a>; the import steps below work for any sheet made of equal cells.',
+  body: [
+  '<h2>With the Aseprite helpers (Phaser 3.60 and later)</h2>',
+  '<pre>const config = {\n  type: Phaser.AUTO,\n  width: 320, height: 180,\n  pixelArt: true,\n  scene: { preload, create }\n};\nnew Phaser.Game(config);\n\nfunction preload() {\n  this.load.aseprite("hero", "assets/pixelsnap_sheet.png", "assets/pixelsnap_sheet.json");\n}\n\nfunction create() {\n  this.anims.createFromAseprite("hero");\n  this.add.sprite(160, 90, "hero").play({ key: "default", repeat: -1 });\n}</pre>',
+  '<p><code>createFromAseprite</code> builds one animation for every frame tag in the JSON. PixelSnap writes a single tag called <code>default</code>, with frame durations from the FPS you chose.</p>',
+  '<h2>As a plain atlas (any Phaser 3)</h2>',
+  '<pre>function preload() {\n  this.load.atlas("hero", "assets/pixelsnap_sheet.png", "assets/pixelsnap_sheet.json");\n}\nfunction create() {\n  this.anims.create({\n    key: "run",\n    frames: this.anims.generateFrameNames("hero", { prefix: "pixelsnap_sheet_", start: 0, end: 5 }),\n    frameRate: 10, repeat: -1\n  });\n  this.add.sprite(160, 90, "hero").play("run");\n}</pre>',
+  '<p>Set <code>end</code> to the last frame index. Frame names are <code>pixelsnap_sheet_0</code>, <code>pixelsnap_sheet_1</code>, and so on.</p>',
+  '<h2>Keep it crisp</h2>',
+  '<ul>',
+  '<li><code>pixelArt: true</code> in the game config turns on nearest-neighbour sampling and disables antialiasing.</li>',
+  '<li>Use a small game resolution and let the scale manager zoom it up by a whole number.</li>',
+  '<li>Export the sheet at ×1 so Phaser does the scaling. A ×4 sheet makes sprites four times larger than the game expects.</li>',
+  '</ul>',
+  '<h2>Common mistakes</h2>',
+  '<table class="cmp"><tr><th>Symptom</th><th>Cause</th></tr>',
+  '<tr><td>Nothing appears</td><td>The PNG or JSON path passed to the loader is wrong. Check the browser console for 404 errors.</td></tr>',
+  '<tr><td>Animation plays too fast or slow</td><td>FPS at export. Frame durations come from the JSON.</td></tr>',
+  '<tr><td>Sprite looks soft</td><td><code>pixelArt: true</code> missing.</td></tr>',
+  '</table>'
+  ],
+  faq: [
+  ['Which Phaser version?','The helper methods exist from Phaser 3.60. The atlas method works in older 3.x versions.'],
+  ['Does it work with Phaser 4?','The Aseprite JSON format is stable, but check the Phaser release notes for API changes in the version you use.']
+  ],
+  rel: ['aseprite-json-sprite-sheet','sprite-sheet-maker','pixel-art-integer-scaling','godot-4-spriteframes-import'],
+  cta: 'Export for Phaser', preset: 'width=32&palette=pico8&dither=none'
+}},
+
+'pixel-art-integer-scaling': { en: {
+  t: 'Integer Scaling for Pixel Art: Avoid Blurry and Uneven Pixels',
+  d: 'Why pixel art must be scaled by whole numbers, and the exact settings for CSS, Godot, Unity and Phaser, plus how PixelSnap’s export upscale works.',
+  h: 'Integer scaling for pixel art',
+  lead: 'Scale a pixel graphic by 2×, 3× or 4× and every pixel stays a perfect square. Scale it by 2.5× and half the pixels become 2 screen pixels wide and half 3, which looks like shimmering, unequal blocks. Smoothing filters blur it further.',
+  body: [
+  '<h2>The rule</h2>',
+  '<p>Pick a base resolution (for example 320×180) and make the final window or display size an exact multiple of it: 640×360, 960×540, 1280×720, 1920×1080 (6×). The base resolution is the one your art is designed in, not the monitor’s.</p>',
+  '<h2>Settings by environment</h2>',
+  '<table class="cmp"><tr><th>Where</th><th>Setting</th></tr>',
+  '<tr><td>CSS / web</td><td><code>image-rendering: pixelated;</code> on the image or canvas, and a display size that is a whole multiple of the image size.</td></tr>',
+  '<tr><td>Godot 4</td><td>Display → Window → Stretch: Mode = canvas_items (or viewport), Scale Mode = integer (Godot 4.2 and later); Default Texture Filter = Nearest.</td></tr>',
+  '<tr><td>Unity</td><td>Texture Filter Mode Point; Pixel Perfect Camera with the reference resolution.</td></tr>',
+  '<tr><td>Phaser 3</td><td><code>pixelArt: true</code>, and a scale manager zoom that is a whole number.</td></tr>',
+  '</table>',
+  '<h2>Upscale in PixelSnap</h2>',
+  '<p>The <b>Export upscale</b> slider multiplies the size using nearest-neighbour, so each pixel becomes a k×k block with no blur. Free exports go to ×4, Pro to ×16. Use it for previews, social posts and stores. For game assets, export ×1 and let the engine scale so that all art in the project shares one scale.</p>',
+  '<h2>Pitfalls</h2>',
+  '<ul>',
+  '<li><b>Ultra-wide and odd monitors.</b> Add letterboxing instead of stretching, or accept a few extra base pixels of visible area.</li>',
+  '<li><b>Sub-pixel camera positions.</b> Snap the camera and sprites to whole pixels, otherwise one sprite shimmers against another.</li>',
+  '<li><b>Rotation and non-uniform scale.</b> Both resample the art and create <a href="/pixel-art-mixels">mixels</a>.</li>',
+  '<li><b>Display scaling at 125% or 150%.</b> Operating-system scaling is non-integer; prefer a browser or engine that reports the real size.</li>',
+  '</ul>'
+  ],
+  faq: [
+  ['Why does my pixel art look different in a social post?','The platform resizes the image with smoothing. Upload a larger version, exported at an integer scale, so the platform’s own resize has little to blur.'],
+  ['What resolution should I design for?','320×180 divides evenly into 1280×720, 1920×1080 and 2560×1440, so it suits most monitors. 384×216 is another popular choice.']
+  ],
+  rel: ['pixel-art-canvas-sizes','godot-4-spriteframes-import','unity-sprite-sheet-slicing','phaser-aseprite-atlas'],
+  cta: 'Export with integer scale', preset: 'width=48&scale=4'
+}}
+};
