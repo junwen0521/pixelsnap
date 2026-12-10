@@ -110,7 +110,7 @@ export default {
    "photo-to-pixel-art-minecraft"
   ],
   "cta": "Stickmuster erstellen",
-  "preset": "width=56&palette=auto8&dither=none&scale=4"
+  "preset": "width=56&palette=auto8&dither=none&scale=4&format=stitch"
  },
  "photo-to-pixel-art-minecraft": {
   "t": "Foto zu Minecraft-Pixel-Art: Breite, Farben und Bauplan",
@@ -137,7 +137,7 @@ export default {
    "<h2>Schritt 4: Dithering und Detail</h2>",
    "<p>Lass das Dithering beim ersten Bau ausgeschaltet. Abwechselnde Blöcke können aus der Ferne zusätzliche Töne vortäuschen, vervielfachen aber die Blockwechsel, und jeder Wechsel kostet Zeit. Einfache Bilder mit festen Flächen sind schneller gebaut und sehen oft besser aus.</p>",
    "<h2>Schritt 5: Nach dem Export bauen</h2>",
-   "<p>Exportiere mit <b>Vergrößerung ×1</b>, wenn ein Bildpixel einem Block entsprechen soll, oder mit ×4 für einen druckbaren Plan. Baue in Abschnitten von 16 × 16 Blöcken, eine Reihe oder eine Farbe nach der anderen, von unten nach oben, und markiere dabei jede zehnte Reihe mit Fackeln oder einem anderen Block. PixelSnap zeichnet kein Raster und zählt keine Blöcke pro Farbe; ein Bildeditor mit Rasterüberlagerung und Histogramm kann das.</p>"
+   "<p>Exportiere mit <b>Vergrößerung ×1</b>, wenn ein Bildpixel einem Block entsprechen soll, oder mit ×4 für einen druckbaren Plan. Baue in Abschnitten von 16 × 16 Blöcken, eine Reihe oder eine Farbe nach der anderen, von unten nach oben, und markiere dabei jede zehnte Reihe mit Fackeln oder einem anderen Block. Mit Pro liefert die Farbliste (CSV) die Blockzahl pro Farbe, und die Perlenvorlage (PDF) einen Rasterplan mit einem Symbol je Farbe und einer dicken Linie alle 10 Blöcke, aufgeteilt in Felder von 29 × 29. Beide nennen die Farben als HEX-Wert, nicht als Minecraft-Block; die Wahl der Blöcke bleibt also deine. Die kostenlose Version liefert nur das Bild.</p>"
   ],
   "faq": [
    [
@@ -150,7 +150,7 @@ export default {
    ],
    [
     "Wie viele Blöcke brauche ich?",
-    "Breite × Höhe, aufgeteilt auf deine Farben. Zähle die Farben im Ergebnis mit einem Histogramm in einem Bildeditor."
+    "Breite × Höhe, aufgeteilt auf deine Farben. Mit Pro zeigt die Farbliste (CSV) die genaue Blockzahl je Farbe; die kostenlose Version zählt nicht, aber das Histogramm eines Bildeditors kann es."
    ],
    [
     "Wird das Bild irgendwohin hochgeladen?",
@@ -214,7 +214,7 @@ export default {
    "image-to-pixel-art"
   ],
   "cta": "Perlenvorlage erstellen",
-  "preset": "width=29&palette=auto8&dither=none&scale=4"
+  "preset": "width=29&palette=auto8&dither=none&scale=4&format=bead"
  },
  "image-to-8-bit": {
   "t": "Bild in 8-Bit-Optik: Foto im Retro-Konsolen-Look",

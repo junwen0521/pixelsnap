@@ -112,7 +112,7 @@ export default {
    "image-to-8-bit"
   ],
   "cta": "ステッチ図案を作る",
-  "preset": "width=56&palette=auto8&dither=none&scale=4"
+  "preset": "width=56&palette=auto8&dither=none&scale=4&format=stitch"
  },
  "photo-to-perler-bead-pattern": {
   "t": "写真からアイロンビーズ図案：プレートのサイズと色数の決め方",
@@ -165,7 +165,7 @@ export default {
    "image-to-8-bit"
   ],
   "cta": "ビーズ図案を作る",
-  "preset": "width=29&palette=auto8&dither=none&scale=4"
+  "preset": "width=29&palette=auto8&dither=none&scale=4&format=bead"
  },
  "image-to-8-bit": {
   "t": "画像を8ビット風に変換：写真をレトロなゲーム画面に｜PixelSnap",

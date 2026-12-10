@@ -110,7 +110,7 @@ export default {
    "photo-to-pixel-art-minecraft"
   ],
   "cta": "Crear un patrón de puntadas",
-  "preset": "width=56&palette=auto8&dither=none&scale=4"
+  "preset": "width=56&palette=auto8&dither=none&scale=4&format=stitch"
  },
  "photo-to-pixel-art-minecraft": {
   "t": "De foto a pixel art de Minecraft: ancho, colores y construcción",
@@ -137,7 +137,7 @@ export default {
    "<h2>Paso 4: tramado y detalle</h2>",
    "<p>En la primera construcción deja el tramado desactivado. Los bloques alternados pueden imitar tonos extra desde lejos, pero multiplican los cambios de bloque, y cada cambio cuesta tiempo. Las imágenes sencillas con zonas sólidas se construyen más rápido y suelen verse mejor.</p>",
    "<h2>Paso 5: construye a partir de la exportación</h2>",
-   "<p>Exporta con <b>ampliación ×1</b> si quieres un píxel de imagen por bloque, o ×4 para un plano imprimible. Construye por secciones de 16 × 16 bloques, una fila o un color cada vez, de abajo hacia arriba, y marca cada décima fila con antorchas o con un bloque distinto mientras trabajas. PixelSnap no dibuja una cuadrícula ni cuenta los bloques por color; un editor de imágenes con cuadrícula superpuesta e histograma sí.</p>"
+   "<p>Exporta con <b>ampliación ×1</b> si quieres un píxel de imagen por bloque, o ×4 para un plano imprimible. Construye por secciones de 16 × 16 bloques, una fila o un color cada vez, de abajo hacia arriba, y marca cada décima fila con antorchas o con un bloque distinto mientras trabajas. Con Pro, la lista de colores (CSV) da el número de bloques por color y el patrón de cuentas (PDF) da un plano cuadriculado con un símbolo por color y una línea gruesa cada 10 bloques, dividido en cuadrados de 29 × 29. Ambos nombran los colores por su valor HEX, no por bloque de Minecraft, así que la elección del bloque sigue siendo tuya. La versión gratuita solo te da la imagen.</p>"
   ],
   "faq": [
    [
@@ -150,7 +150,7 @@ export default {
    ],
    [
     "¿Cuántos bloques necesitaré?",
-    "Ancho × alto, repartidos entre tus colores. Cuenta los colores del resultado con un histograma en un editor de imágenes."
+    "Ancho × alto, repartidos entre tus colores. Con Pro, la lista de colores (CSV) muestra el número exacto de bloques por color; la versión gratuita no los cuenta, pero el histograma de un editor de imágenes sí."
    ],
    [
     "¿La imagen se sube a algún sitio?",
@@ -214,7 +214,7 @@ export default {
    "image-to-pixel-art"
   ],
   "cta": "Crear un patrón de cuentas",
-  "preset": "width=29&palette=auto8&dither=none&scale=4"
+  "preset": "width=29&palette=auto8&dither=none&scale=4&format=bead"
  },
  "image-to-8-bit": {
   "t": "Imagen a 8 bits: convierte una foto en estilo consola retro",

@@ -75,7 +75,7 @@ for (const l of LOCALES.slice(1)) {
     assert.ok(r.txt.includes('<details class="langmenu">'), path + " language menu");
     // internal links stay in language, except English-only pages marked (EN)
     for (const m of r.txt.replace(/<a class="lang"[^>]*>/g, "").matchAll(/<a ([^>]*)>([^<]*)/g)) {
-      const hm = /href="(\/[^"#?]*)/.exec(m[1]); if (!hm || /^\/(static|favicon)/.test(hm[1])) continue;
+      const hm = /href="(\/[^"#?]*)/.exec(m[1]); if (!hm || /^\/(static|favicon|samples)/.test(hm[1])) continue;
       if (/hreflang="en"/.test(m[1])) { assert.match(m[2], /\(EN\)$/, path + " English fallback link is marked (EN): " + hm[1]); assert.ok(!/^\/(zh-tw|ja|es|pt-br|de)(\/|$)/.test(hm[1]), path + " fallback goes to English"); }
       else assert.ok(hm[1] === l.prefix || hm[1].startsWith(l.prefix + "/"), path + " link stays in " + l.code + ": " + hm[1]);
     }
@@ -142,7 +142,7 @@ for (const l of LOCALES) {
     const p = (await get(localPath(l.code, "/pricing"))).txt;
     assert.ok(/class="reset-utc" data-tpl="[^"]*\{time\}/.test(p), l.code + " pricing reset time template"); assert.ok(!/Taiwan|台灣時間|台湾|Taiwán/.test(p.slice(p.indexOf("reset-utc"), p.indexOf("reset-utc") + 400)), l.code + " no Taiwan time");
   }
-  const proPages = ["/cga-palette-pixel-art", "/sweetie-16-palette-pixel-art"], freePages = ["/image-to-8-bit", "/photo-to-perler-bead-pattern", "/pixel-art-converter-for-sprites"];
+  const proPages = ["/cga-palette-pixel-art", "/sweetie-16-palette-pixel-art", "/photo-to-perler-bead-pattern", "/photo-to-cross-stitch-pixel-pattern"], freePages = ["/image-to-8-bit", "/pixel-art-converter-for-sprites"];
   for (const p of proPages) assert.ok((await get(p)).txt.includes("Preview free · export needs Pro"), p + " Pro preset is labelled");
   for (const p of freePages) assert.ok(!(await get(p)).txt.includes("Preview free"), p + " free preset keeps the free label");
   for (const l of LOCALES.filter((x) => x.code !== "en")) {

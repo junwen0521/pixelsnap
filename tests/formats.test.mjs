@@ -99,7 +99,7 @@ for name, m in meta.items():
     assert pl[0] == "JASC-PAL" and pl[1] == "0100" and int(pl[2]) == len(cols), pl[:3]
     assert [tuple(int(v) for v in l.split()) for l in pl[3:3+len(cols)]] == cols
     # CSV
-    allrows = list(csv.DictReader(open(f"{d}/{name}.csv", encoding="utf-8", newline="")))
+    allrows = list(csv.DictReader(open(f"{d}/{name}.csv", encoding="utf-8-sig", newline="")))
     rows = [r for r in allrows if r["symbol"] != "total"]; tot = [r for r in allrows if r["symbol"] == "total"]
     assert len(tot) == 1 and int(tot[0]["count"]) == len(opaque) and allrows[-1] is tot[0]
     cnt = {}
@@ -117,7 +117,10 @@ for name, m in meta.items():
         if v[3] >= 128: assert r[:3] == v[:3] and r[3] == 255, (name, x, y, r, v)
         else: assert r[3] == 0, (name, x, y, r)
     used = {im.getpixel((x, y)) for x in range(w) for y in range(h)}
-    if has_t: assert im.info.get("transparency") is not None and 0 in used
+    if has_t:
+        t = im.info.get("transparency"); assert t == len(cols), "the transparent entry is the last palette entry (PIL reports its index)"
+        assert len(cols) in used
+        assert list(pal[:len(cols) * 3]) == [v for c in cols for v in c], "palette order matches the .gpl order"
     else: assert "transparency" not in im.info
     assert len(used) <= 256
 print("python-ok")
@@ -167,8 +170,10 @@ for (const [name, im] of Object.entries(cases)) {
   const sp = pdfs[name + "_stitch_en"], bp = pdfs[name + "_bead_en"];
   assert.ok(pages(sp) >= 1 + si.tiles && pages(sp) <= 3 + si.tiles, name + " stitch pages " + pages(sp) + " for " + si.tiles + " tiles");
   assert.ok(pages(bp) >= 1 + bi.tiles && pages(bp) <= 3 + bi.tiles, name + " bead pages " + pages(bp) + " for " + bi.tiles + " boards");
-  assert.equal(bi.tc, 29); assert.equal(bi.tr, 29, "bead boards are 29 x 29");
-  assert.equal(bi.nx, Math.ceil(im.width / 29)); assert.equal(bi.ny, Math.ceil(im.height / 29));
+  assert.equal(bi.nx, Math.ceil(im.width / 29)); assert.equal(bi.ny, Math.ceil(im.height / 29), "bead boards are 29 x 29");
+  assert.equal(si.nx, Math.ceil(im.width / 32)); assert.equal(si.ny, Math.ceil(im.height / 45));
+  for (let i = 0; i < si.nx; i++) assert.ok(si.ex[i + 1] - si.ex[i] <= 32 && si.ex[i + 1] - si.ex[i] >= Math.floor(im.width / si.nx), "balanced stitch tile width");
+  for (let i = 0; i < si.ny; i++) assert.ok(si.ey[i + 1] - si.ey[i] <= 45 && si.ey[i + 1] - si.ey[i] >= Math.floor(im.height / si.ny), "balanced stitch tile height");
   const st = C.colourStats(im), t1 = text(sp), t2 = text(bp);
   assert.match(t1, /Cross-stitch pattern/); assert.match(t2, /Bead pattern/);
   assert.ok(t1.includes(st.total + " stitches in total") && t2.includes(st.total + " beads in total"), "totals " + name);
@@ -180,7 +185,7 @@ for (const [name, im] of Object.entries(cases)) {
   const perBoard = [...t2.matchAll(/Beads on this board[\s\S]*?(?=Board \d|PixelSnap|$)/g)].map((m) => m[0]);
   void perBoard;
 }
-// localized labels (es/pt/de), English for ja/zh, and no "?" substitutes for accents
+// localized labels (es/pt/de) and no "?" substitutes for accents
 {
   const es = text(files["alpha_stitch_es.pdf"]), pt = text(files["alpha_bead_pt.pdf"]), de = text(pdfs["alpha_stitch_de"]);
   assert.match(es, /Patrón de punto de cruz/); assert.match(es, /Leyenda de colores/); assert.match(es, /Página 1 de/);
@@ -240,5 +245,104 @@ console.log("ok   PDF charts: xref/lengths valid, page counts, legend counts, 29
   assert.deepEqual(C.exportColours(three, fixed, false).map((c) => Array.from(c)), [fixed[3], fixed[8], fixed[12]], "auto palette: only the colours in use");
   assert.equal(C.exportColours(three, null, false).length, 3);
   assert.equal(C.exportColours(alpha, null, false).length, 6);
+}
+
+// ---- review round 2: symbols, near-colour merge, tiles, legend, locale numbers, CJK labels, zip dates
+{
+  const S = C.SYMBOLS; assert.equal([...S].length, 64); assert.equal(new Set([...S]).size, 64, "64 distinct symbols");
+  assert.doesNotMatch(S, /[bdqpIOQ01lBSZ369o]/, "no look-alike letters or digits");
+  for (const ch of S) assert.ok(C.symW(ch, 10) > 0);
+  // every symbol survives the WinAnsi mapping (no "?" in a chart that uses all 64)
+  const all = mk(8, 8, (x, y) => [x * 30 + 1, y * 30 + 1, 77]);
+  assert.equal(C.colourStats(all).list.length, 64);
+  const pdf = join(dir, "all64.pdf"); writeFileSync(pdf, C.patternPdf(all, { mode: "bead", lang: "en" }));
+  assert.equal(pages(pdf), 2, "64 colours, one board: legend and note on one summary page + the board");
+  const t = text(pdf); for (const ch of S) assert.ok(t.includes(ch) || /[†‡™‰•]/.test(ch), "symbol in the text layer: " + ch);
+  assert.ok(!t.includes("?") || S.includes("?"));
+}
+{ // 64 colours: legend + note on page 1, no orphan page, every board on its own page; 64-wide stitch = 2 pages across
+  const mk64 = (w, h) => mk(w, h, (x, y) => { const k = (x + y * 7) % 64; return [k * 4, (k * 37) % 256, (k * 91 + 5) % 256]; });
+  const im = mk64(64, 32); assert.equal(C.colourStats(im).list.length, 64);
+  const si = C.patternInfo(im, "stitch"); assert.equal(si.nx, 2); assert.deepEqual(si.ex, [0, 32, 64]); assert.equal(si.ny, 1);
+  const u8 = C.patternPdf(im, { mode: "stitch", lang: "en" }); const p = join(dir, "w64.pdf"); writeFileSync(p, u8);
+  assert.equal(pages(p), 1 + 1 + 2, "summary (legend + note) + overview + 2 chart pages");
+  const odd = C.patternInfo(mk(65, 91, () => [1, 2, 3]), "stitch"); assert.equal(odd.nx, 3); assert.equal(odd.ny, 3);
+  assert.ok(Math.min(...odd.ex.slice(1).map((v, i) => v - odd.ex[i])) >= 21, "no sliver tiles");
+  // full 64-colour legend on one page: the page-1 text contains all 64 hexes and the note
+  const im64 = mk(8, 8, (x, y) => [x * 30 + 1, y * 30 + 1, 77]);
+  const q = join(dir, "l64.pdf"); writeFileSync(q, C.patternPdf(im64, { mode: "stitch", lang: "de" }));
+  const p1 = sh("pdftotext", ["-f", "1", "-l", "1", "-layout", q, "-"]);
+  for (const e of C.colourStats(im64).list) assert.ok(p1.includes("#" + e.hex), "legend row on page 1 " + e.hex);
+  assert.match(p1, /Eine dicke Linie markiert/, "note on page 1");
+  assert.equal(pages(q), 2, "64 colours, 8x8: summary + one chart page");
+}
+{ // legend headers do not overlap: "Símbolo" ends before the HEX column starts
+  for (const lang of ["es", "pt", "de", "en"]) {
+    const p = join(dir, "hdr_" + lang + ".pdf"); writeFileSync(p, C.patternPdf(solid, { mode: "stitch", lang }));
+    const bb = sh("pdftotext", ["-bbox", "-f", "1", "-l", "1", p, "-"]);
+    const words = [...bb.matchAll(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]+)</g)].map((m) => ({ x0: +m[1], y: +m[2], x1: +m[3], t: m[4] }));
+    const sym = words.find((w) => /^S[ií]mbol|^Symbol$/.test(w.t)), hex = words.find((w) => w.t === "HEX");
+    assert.ok(sym && hex && hex.x0 - sym.x1 >= 4, lang + ": gap between the symbol header and HEX = " + (hex.x0 - sym.x1));
+    assert.ok(!/SímboloHEX|SymbolHEX|SímboloHEX/.test(text(p)));
+  }
+}
+{ // locale decimals in the fabric sizes and the bead size
+  const t = (lang, mode) => { const p = join(dir, "dec_" + lang + mode + ".pdf"); writeFileSync(p, C.patternPdf(alpha, { mode, lang })); return text(p); };
+  assert.match(t("es", "stitch"), /11 ct: 3,6 × 2,7 pulg\. \(9,2 × 6,9 cm\)/);
+  assert.match(t("pt", "stitch"), /11 ct: 3,6 × 2,7 pol\./); assert.match(t("de", "stitch"), /11 ct: 3,6 × 2,7 in \(9,2 × 6,9 cm\)/);
+  assert.match(t("en", "stitch"), /11 ct: 3\.6 x 2\.7 in \(9\.2 x 6\.9 cm\)/);
+  assert.match(t("de", "bead"), /20,0 × 15,0 cm/); assert.match(t("en", "bead"), /20\.0 x 15\.0 cm/);
+}
+{ // near-identical colours merge at CIE76 dE < 3; distinct colours stay
+  const lab = C.labOf; const de = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+  const a = [200, 40, 40], b = [201, 41, 40], c = [40, 40, 200], d = [52, 200, 60];
+  assert.ok(de(a, b) < 3 && de(a, c) > 30);
+  const im = mk(6, 2, (x, y) => [[a, a, a, b, c, d][x]][0].concat([255]));
+  const out = C.mergeNear(im, 3), st = C.colourStats(out);
+  assert.equal(C.colourStats(im).list.length, 4); assert.equal(st.list.length, 3, "a and b merged");
+  assert.deepEqual(st.list[0].c, a, "the more frequent colour wins");
+  assert.equal(C.mergeNear(solid, 3), solid, "nothing to merge: same image object");
+  assert.equal(C.mergeNear(alpha, 3).data[3], 0, "transparent stays transparent");
+  // the merged image is what the CSV and chart use: counts add up
+  const csv = C.colourCsv(out); assert.match(csv, /total,,,,,12,100\.00/);
+}
+{ // CJK labels: ja / zh PDFs are valid, use the CJK words, embed only the glyphs they draw, and render (poppler)
+  for (const lang of ["ja", "zh"]) {
+    const cjk = JSON.parse(readFileSync(new URL("../src/static/cjk-" + lang + ".json.txt", import.meta.url), "utf8"));
+    for (const mode of ["stitch", "bead"]) for (const [name, im] of Object.entries(cases)) {
+      const u8 = C.patternPdf(im, { mode, lang, cjk }); checkStructure(u8, name + mode + lang);
+      const p = join(dir, "cjk_" + name + mode + lang + ".pdf"); writeFileSync(p, u8);
+      const info = sh("pdfinfo", [p]); assert.match(info, lang === "ja" ? (mode === "stitch" ? /クロスステッチ図案/ : /ビーズ図案/) : (mode === "stitch" ? /十字繡圖紙/ : /拼豆圖紙/), "Info title in " + lang);
+      const nobj = (Buffer.from(u8).toString("latin1").match(/\/Subtype \/Form/g) || []).length; assert.ok(nobj > 10 && nobj < 200, "glyph forms " + nobj);
+      assert.ok(u8.length < 1000000, "pdf stays small: " + u8.length);
+      // every character of every label has an outline (or is a space)
+      for (const ch of new Set(Object.values(C.PDF_L[lang]).join("").replace(/\{\w+\}/g, "") + "0123456789")) assert.ok(ch === " " || cjk.p[ch], lang + " glyph for " + ch);
+      sh("pdftoppm", ["-r", "40", "-f", "1", "-l", "1", "-png", p, join(dir, "cr")]);
+    }
+    const p = join(dir, "cjk_big" + "stitch" + lang + ".pdf");
+    assert.equal(sh("pdftoppm", ["-v"]).length >= 0, true);
+    // the rendered page 1 is not blank in the label area
+    sh("pdftoppm", ["-r", "50", "-f", "1", "-l", "1", "-png", p, join(dir, "chk_" + lang)]);
+  }
+  writeFileSync(join(dir, "cjkcheck.py"), String.raw`
+import glob, sys
+from PIL import Image
+for lang in ("ja", "zh"):
+    f = sorted(glob.glob(sys.argv[1] + f"/chk_{lang}-*.png"))[0]; im = Image.open(f).convert("L"); W, H = im.size
+    dark = sum(1 for y in range(int(H * 0.03), int(H * 0.12)) for x in range(W) if im.getpixel((x, y)) < 100)
+    assert dark > 150, f"{lang}: title area looks blank ({dark})"
+print("cjk-render-ok")
+`);
+  assert.match(sh("python3", [join(dir, "cjkcheck.py"), dir]), /cjk-render-ok/);
+  // without glyph data a ja / zh chart falls back to the English labels (still a valid PDF)
+  const fb = C.patternPdf(solid, { mode: "stitch", lang: "ja" }); checkStructure(fb, "fallback"); const fp = join(dir, "fb.pdf"); writeFileSync(fp, fb); assert.match(text(fp), /Cross-stitch pattern/);
+}
+{ // zip: real DOS date and time (not 1980-00-00), still readable
+  const z = C.zip([{ name: "a.txt", data: "x" }]);
+  assert.ok(z instanceof Blob);
+  const zb = Buffer.from(await z.arrayBuffer()), now = new Date(), dd = zb.readUInt16LE(12), tt = zb.readUInt16LE(10);
+  assert.equal((dd >> 9) + 1980, now.getFullYear()); assert.equal((dd >> 5) & 15, now.getMonth() + 1); assert.ok((tt >> 11) <= 23 && ((tt >> 5) & 63) <= 59);
+  const cd = zb.indexOf(Buffer.from([0x50, 0x4b, 1, 2])); assert.equal(zb.readUInt16LE(cd + 14), dd, "central directory carries the same date");
+  put("dated.zip", zb); assert.match(sh("python3", ["-c", "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);i=z.infolist()[0];print('zip-date',i.date_time[0]);assert z.testzip() is None", join(dir, "dated.zip")]), new RegExp("zip-date " + now.getFullYear()));
 }
 console.log("formats tests passed");

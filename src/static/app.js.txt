@@ -343,12 +343,12 @@
   var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
   function zip(files) {
-    var enc = new TextEncoder(), parts = [], central = [], off = 0;
+    var enc = new TextEncoder(), parts = [], central = [], off = 0, now = new Date(), dt = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), dd = (Math.max(0, now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
     files.forEach(function (f) {
       var name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data);
-      var h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      var h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
       parts.push(new Uint8Array(h.buffer), name, data);
-      var c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      var c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
       central.push(new Uint8Array(c.buffer), name);
       off += 30 + name.length + data.length;
     });
@@ -359,8 +359,9 @@
 
   // ---------------- Pro export formats ----------------
   // Everything here runs in the browser (images never leave it); /api/export decides who may export a format.
-  var SYMBOLS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789#%&*+=?@~<>/^!$abdeghnqrt()[]{}|"; // 64 distinct, no look-alikes (no I, O, 0, 1, l)
-  var SYMW = { A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, J: 500, K: 667, L: 556, M: 833, N: 722, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, "#": 556, "%": 889, "&": 667, "*": 389, "+": 584, "=": 584, "?": 556, "@": 1015, "~": 584, "<": 584, ">": 584, "/": 278, "^": 469, "!": 278, "$": 556, a: 556, b: 556, d: 556, e: 556, g: 556, h: 556, n: 556, q: 556, r: 333, t: 278, "(": 333, ")": 333, "[": 278, "]": 278, "{": 334, "}": 334, "|": 260 }; // Helvetica widths per 1000 units (digits are 556)
+  // 64 distinct chart symbols: no I/O/Q and no letters that look like a digit (B/8, S/5, Z/2), no b/d/p/q, no mirrored or rotated look-alike pairs
+  var SYMBOLS = "ACDEFGHJKLMNPRTUVWXY24578#%&@+=<$\u00a7\u00b6\u2020\u2021\u00b1\u00d7\u00f7\u00a5\u00a3\u00d8\u00c6\u00d0\u00de\u00df\u00b5\u00a4\u00a2\u00ac~*?!\u00a9\u00ae\u2122\u2030\u00bc\u00bd\u00be\u00b0\u2022";
+  var SYMW = { "#": 556, "%": 889, "&": 667, "@": 1015, "+": 584, "=": 584, "<": 584, "$": 556, "~": 584, "*": 389, "?": 556, "!": 278, "\u00a7": 556, "\u00b6": 537, "\u2020": 556, "\u2021": 556, "\u00b1": 584, "\u00d7": 584, "\u00f7": 584, "\u00a5": 556, "\u00a3": 556, "\u00d8": 778, "\u00c6": 1000, "\u00d0": 722, "\u00de": 667, "\u00df": 611, "\u00b5": 556, "\u00a4": 556, "\u00a2": 556, "\u00ac": 584, "\u00a9": 737, "\u00ae": 737, "\u2122": 1000, "\u2030": 1000, "\u00bc": 834, "\u00bd": 834, "\u00be": 834, "\u00b0": 400, "\u2022": 350 }; // Helvetica widths per 1000 units for the non-letter symbols (letters and digits come from HELVW)
   function hex2(n) { return (n < 16 ? "0" : "") + n.toString(16); }
   function hexOf(c) { return hex2(c[0]) + hex2(c[1]) + hex2(c[2]); }
   function concatBytes(parts) { var n = 0, i; for (i = 0; i < parts.length; i++) n += parts[i].length; var out = new Uint8Array(n), p = 0; for (i = 0; i < parts.length; i++) { out.set(parts[i], p); p += parts[i].length; } return out; }
@@ -415,9 +416,9 @@
     var st = colourStats(img), rows = ["symbol,hex,r,g,b,count,percent"];
     st.list.forEach(function (e) { rows.push([e.sym, "#" + e.hex, e.c[0], e.c[1], e.c[2], e.n, (e.n * 100 / st.total).toFixed(2)].join(",")); });
     rows.push("total,,,,," + st.total + ",100.00");
-    return rows.join("\r\n") + "\r\n";
+    return "\uFEFF" + rows.join("\r\n") + "\r\n"; // BOM: spreadsheets read the symbols as UTF-8
   }
-  // indexed PNG (colour type 3, 8 bit) at the real pixel size. Index 0 is transparent when the image has transparent pixels.
+  // indexed PNG (colour type 3, 8 bit) at the real pixel size. The transparent entry, when the image has transparent pixels, is the LAST palette entry, so the other indexes match the .gpl / .hex / .pal files.
   function adler32(u8) { var a = 1, b = 0; for (var i = 0; i < u8.length; i++) { a = (a + u8[i]) % 65521; b = (b + a) % 65521; } return ((b << 16) | a) >>> 0; }
   function zlibStore(raw) {
     var parts = [new Uint8Array([0x78, 0x01])], pos = 0;
@@ -438,20 +439,20 @@
     for (i = 3; i < d.length; i += 4) if (d[i] < 128) { hasT = true; break; }
     list.forEach(function (c, n) { var k = hexOf(c); if (map[k] === undefined) map[k] = n; });
     for (i = 0; i < d.length; i += 4) if (d[i + 3] >= 128) { var k2 = hex2(d[i]) + hex2(d[i + 1]) + hex2(d[i + 2]); if (map[k2] === undefined) { map[k2] = list.length; list.push([d[i], d[i + 1], d[i + 2]]); } }
-    var off = hasT ? 1 : 0;
-    if (list.length + off > 256) return null;
-    var plte = new Uint8Array((list.length + off) * 3);
-    list.forEach(function (c, n) { plte[(n + off) * 3] = c[0]; plte[(n + off) * 3 + 1] = c[1]; plte[(n + off) * 3 + 2] = c[2]; });
+    var ti = list.length;
+    if (list.length + (hasT ? 1 : 0) > 256) return null;
+    var plte = new Uint8Array((list.length + (hasT ? 1 : 0)) * 3);
+    list.forEach(function (c, n) { plte[n * 3] = c[0]; plte[n * 3 + 1] = c[1]; plte[n * 3 + 2] = c[2]; });
     var raw = new Uint8Array((w + 1) * h);
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var p = (y * w + x) * 4; raw[y * (w + 1) + 1 + x] = d[p + 3] < 128 ? 0 : map[hex2(d[p]) + hex2(d[p + 1]) + hex2(d[p + 2])] + off; }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var p = (y * w + x) * 4; raw[y * (w + 1) + 1 + x] = d[p + 3] < 128 ? ti : map[hex2(d[p]) + hex2(d[p + 1]) + hex2(d[p + 2])]; }
     var ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer); dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 3;
     var parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk("IHDR", ihdr), pngChunk("PLTE", plte)];
-    if (hasT) parts.push(pngChunk("tRNS", new Uint8Array([0])));
+    if (hasT) { var trns = new Uint8Array(ti + 1).fill(255); trns[ti] = 0; parts.push(pngChunk("tRNS", trns)); }
     parts.push(pngChunk("IDAT", zlibStore(raw)), pngChunk("IEND", new Uint8Array(0)));
     return concatBytes(parts);
   }
 
-  // ---- printable pattern chart (PDF 1.4, built-in Helvetica, no embedded fonts). Labels are Latin-1, so ja / zh charts use the English labels.
+  // ---- printable pattern chart (PDF 1.4). Latin labels use the built-in Helvetica; ja / zh labels are drawn from glyph outlines passed in as opt.cjk (static/cjk-*.json), so the PDF needs no embedded font.
   var PDF_L = {
     en: { stitchTitle: "Cross-stitch pattern", beadTitle: "Bead pattern", sizeS: "Size: {w} x {h} stitches", sizeB: "Size: {w} x {h} beads", colours: "Colours: {n}", totS: "{n} stitches in total", totB: "{n} beads in total",
       fabric: "Finished size by fabric count (ct = stitches per inch; add a margin for framing)", fabricRow: "{ct} ct: {a} x {b} in ({cx} x {cy} cm)", beadSize: "Finished size with 5 mm beads: {cx} x {cy} cm", boards: "Boards: {bx} across x {by} down, each 29 x 29 beads",
@@ -464,40 +465,129 @@
       chartS: "Página del patrón {n}: columnas {x1}-{x2}, filas {y1}-{y2}", chartB: "Placa {br}-{bc} (fila {br} de {BR}, columna {bc} de {BC}): cuentas {x1}-{x2} de ancho, filas {y1}-{y2}", counts: "Cuentas en esta placa",
       note: "Las celdas vacías (píxeles transparentes) se dejan en blanco. Los colores se dan como valores HEX y RGB; no se asocian a números de marcas de hilo ni de cuentas. Una línea gruesa marca cada 10 filas y columnas.", page: "Página {n} de {N}" },
     pt: { stitchTitle: "Gráfico de ponto cruz", beadTitle: "Molde de miçangas", sizeS: "Tamanho: {w} × {h} pontos", sizeB: "Tamanho: {w} × {h} miçangas", colours: "Cores: {n}", totS: "{n} pontos no total", totB: "{n} miçangas no total",
-      fabric: "Tamanho final conforme a contagem do tecido (ct = pontos por polegada; some uma margem para a moldura)", fabricRow: "{ct} ct: {a} × {b} pol. ({cx} × {cy} cm)", beadSize: "Tamanho final com miçangas de 5 mm: {cx} × {cy} cm", boards: "Placas: {bx} na largura × {by} na altura, cada uma com 29 × 29 miçangas",
+      fabric: "Tamanho final conforme a contagem do tecido (ct = pontos por polegada; acrescente uma margem para a moldura)", fabricRow: "{ct} ct: {a} × {b} pol. ({cx} × {cy} cm)", beadSize: "Tamanho final com miçangas de 5 mm: {cx} × {cy} cm", boards: "Placas: {bx} na largura × {by} na altura, cada uma com 29 × 29 miçangas",
       legend: "Legenda de cores", legendC: "Legenda de cores (continuação)", hSym: "Símbolo", hCnt: "Quantidade", overview: "Visão geral", ovS: "Os números indicam a página do gráfico de cada área.", ovB: "Os números indicam a placa (linha-coluna).",
       chartS: "Página do gráfico {n}: colunas {x1}-{x2}, linhas {y1}-{y2}", chartB: "Placa {br}-{bc} (linha {br} de {BR}, coluna {bc} de {BC}): miçangas {x1}-{x2} na largura, linhas {y1}-{y2}", counts: "Miçangas nesta placa",
       note: "As células vazias (pixels transparentes) ficam em branco. As cores são dadas como valores HEX e RGB; não são associadas a números de marcas de linha ou de miçangas. Uma linha grossa marca cada 10 linhas e colunas.", page: "Página {n} de {N}" },
     de: { stitchTitle: "Kreuzstich-Muster", beadTitle: "Bügelperlen-Vorlage", sizeS: "Größe: {w} × {h} Stiche", sizeB: "Größe: {w} × {h} Perlen", colours: "Farben: {n}", totS: "{n} Stiche insgesamt", totB: "{n} Perlen insgesamt",
-      fabric: "Endgröße je nach Stoffzählung (ct = Stiche pro Zoll; plane Rand für den Rahmen ein)", fabricRow: "{ct} ct: {a} × {b} in ({cx} × {cy} cm)", beadSize: "Endgröße mit 5-mm-Perlen: {cx} × {cy} cm", boards: "Steckplatten: {bx} in der Breite × {by} in der Höhe, je 29 × 29 Perlen",
+      fabric: "Endgröße je nach Stoffdichte (ct = Stiche pro Zoll; plane einen Rand für den Rahmen ein)", fabricRow: "{ct} ct: {a} × {b} in ({cx} × {cy} cm)", beadSize: "Endgröße mit 5-mm-Perlen: {cx} × {cy} cm", boards: "Steckplatten: {bx} in der Breite × {by} in der Höhe, je 29 × 29 Perlen",
       legend: "Farblegende", legendC: "Farblegende (Fortsetzung)", hSym: "Symbol", hCnt: "Anzahl", overview: "Übersicht", ovS: "Die Zahlen zeigen die Musterseite jedes Bereichs.", ovB: "Die Zahlen zeigen die Steckplatte (Zeile-Spalte).",
       chartS: "Musterseite {n}: Spalten {x1}-{x2}, Zeilen {y1}-{y2}", chartB: "Steckplatte {br}-{bc} (Zeile {br} von {BR}, Spalte {bc} von {BC}): Perlen {x1}-{x2} in der Breite, Zeilen {y1}-{y2}", counts: "Perlen auf dieser Platte",
-      note: "Leere Zellen (transparente Pixel) bleiben frei. Die Farben sind als HEX- und RGB-Werte angegeben; sie sind keinen Garn- oder Perlenmarken zugeordnet. Eine dicke Linie markiert jede 10. Zeile und Spalte.", page: "Seite {n} von {N}" }
+      note: "Leere Zellen (transparente Pixel) bleiben frei. Die Farben sind als HEX- und RGB-Werte angegeben; sie sind keinen Garn- oder Perlenmarken zugeordnet. Eine dicke Linie markiert jede 10. Zeile und Spalte.", page: "Seite {n} von {N}" },
+    ja: { stitchTitle: "クロスステッチ図案", beadTitle: "ビーズ図案", sizeS: "サイズ：{w} × {h} 目", sizeB: "サイズ：{w} × {h} 粒", colours: "色数：{n}", totS: "合計 {n} 目", totB: "合計 {n} 粒",
+      fabric: "布のカウント別の仕上がりサイズ（ct = 1インチあたりの目数。額装用に余白を足してください）", fabricRow: "{ct}カウント（約{pm}目/10cm）：{a} × {b} インチ（{cx} × {cy} cm）", beadSize: "5 mmビーズでの仕上がりサイズ：{cx} × {cy} cm", boards: "プレート：横 {bx} 枚 × 縦 {by} 枚（1枚は 29 × 29 粒）",
+      legend: "色の凡例", legendC: "色の凡例（続き）", hSym: "記号", hCnt: "数量", overview: "全体図", ovS: "数字は各エリアの図案ページを示します。", ovB: "数字はプレート（行-列）を示します。",
+      chartS: "図案 {n} ページ：{x1}〜{x2} 列、{y1}〜{y2} 行", chartB: "プレート {br}-{bc}（{BR} 行中の {br} 行目、{BC} 列中の {bc} 列目）：横 {x1}〜{x2} 粒、縦 {y1}〜{y2} 粒", counts: "このプレートのビーズ数",
+      note: "空白のマスは透明なピクセルです。色はHEXとRGBの値で示しており、糸やビーズのメーカー番号には対応していません。太線は10目・10段ごとの目印です。", page: "{n} / {N} ページ" },
+    zh: { stitchTitle: "十字繡圖紙", beadTitle: "拼豆圖紙", sizeS: "尺寸：{w} × {h} 針", sizeB: "尺寸：{w} × {h} 顆", colours: "顏色數：{n}", totS: "共 {n} 針", totB: "共 {n} 顆",
+      fabric: "各種布格數的成品尺寸（ct = 每英寸針數；請另外預留裝框的邊距）", fabricRow: "{ct} ct：{a} × {b} 英寸（{cx} × {cy} 公分）", beadSize: "使用 5 mm 拼豆的成品尺寸：{cx} × {cy} 公分", boards: "豆板：橫向 {bx} 塊 × 縱向 {by} 塊，每塊 29 × 29 顆",
+      legend: "顏色圖例", legendC: "顏色圖例（續）", hSym: "符號", hCnt: "數量", overview: "總覽", ovS: "數字代表各區域所在的圖紙頁數。", ovB: "數字代表豆板（列-欄）。",
+      chartS: "圖紙第 {n} 頁：第 {x1}-{x2} 欄，第 {y1}-{y2} 列", chartB: "豆板 {br}-{bc}（共 {BR} 列中的第 {br} 列、共 {BC} 欄中的第 {bc} 欄）：橫向第 {x1}-{x2} 顆，縱向第 {y1}-{y2} 顆", counts: "這塊豆板的豆子數",
+      note: "空白格代表透明像素。顏色以 HEX 與 RGB 值標示，不對應繡線或拼豆的品牌色號。粗線標示每第 10 列與第 10 欄。", page: "第 {n} 頁／共 {N} 頁" }
   };
+
   function tpl(s, v) { return s.replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
   function pdfNum(n) { return String(Math.round(n * 100) / 100); }
-  function pdfStr(s) { var o = "("; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c > 255) c = 63; var ch = String.fromCharCode(c); if (ch === "(" || ch === ")" || ch === "\\") o += "\\"; o += ch; } return o + ")"; }
+  var WINANSI = { 0x2020: 0x86, 0x2021: 0x87, 0x2030: 0x89, 0x2022: 0x95, 0x2122: 0x99 }; // symbols above U+00FF that WinAnsi has
+  function pdfStr(s) { var o = "("; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c > 255) c = WINANSI[c] || 63; var ch = String.fromCharCode(c); if (ch === "(" || ch === ")" || ch === "\\") o += "\\"; o += ch; } return o + ")"; }
+  // PDF text string for the Info dictionary: Latin-1 as is, anything else as UTF-16BE
+  function pdfText(s) { if (!/[^\u0000-\u00ff]/.test(s)) return pdfStr(s); var o = "<FEFF"; for (var i = 0; i < s.length; i++) o += ("0000" + s.charCodeAt(i).toString(16)).slice(-4); return o + ">"; }
   function rgbOps(c) { return (c[0] / 255).toFixed(3) + " " + (c[1] / 255).toFixed(3) + " " + (c[2] / 255).toFixed(3); }
   function inkFor(c) { return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.55 ? [0, 0, 0] : [255, 255, 255]; }
-  function symW(ch, fs) { return (SYMW[ch] || 556) * fs / 1000; }
-  function wrapText(s, fs, maxW) { var words = s.split(" "), lines = [], cur = ""; words.forEach(function (w) { var t = cur ? cur + " " + w : w; if (t.length * fs * 0.5 > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur); return lines; }
-  function pText(P, x, y, fs, s, bold, col) { P.push((col ? rgbOps(col) : "0 0 0") + " rg BT /F" + (bold ? 2 : 1) + " " + pdfNum(fs) + " Tf " + pdfNum(x) + " " + pdfNum(y) + " Td " + pdfStr(s) + " Tj ET"); }
-  // layout shared by the PDF and the on-screen preview: stitch charts use 30 x 45 stitch pages, bead charts use 29 x 29 boards
+  // Helvetica advance widths (per 1000 units) for ASCII 32..126; other characters come from SYMW, accented letters use their base letter
+  var HELVW = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015,
+    667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333,
+    556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  function hw(ch) {
+    var c = ch.charCodeAt(0), b;
+    if (c >= 32 && c < 127) return HELVW[c - 32];
+    if (SYMW[ch]) return SYMW[ch];
+    b = ch.normalize("NFD").charCodeAt(0);
+    return b >= 32 && b < 127 ? HELVW[b - 32] : 556;
+  }
+  var CJ = null, cjUsed = {}; // CJ: glyph outlines {a: advances, p: paths} for ja / zh labels (see tools/build-cjk.py); cjUsed: glyphs the current PDF draws
+  function isCjk(s) { return !!CJ && /[^\u0000-\u00ff]/.test(s); }
+  function tw(s, fs, bold) { var t = 0, i; if (isCjk(s)) { for (i = 0; i < s.length; i++) t += CJ.a[s.charAt(i)] || 500; return t * fs / 1000; } for (i = 0; i < s.length; i++) t += hw(s.charAt(i)); return t * fs / 1000 * (bold ? 1.06 : 1); }
+  function symW(ch, fs) { return hw(ch) * fs / 1000; }
+  function wrapText(s, fs, maxW, bold) {
+    var lines = [], cur = "", i, t;
+    if (isCjk(s)) { for (i = 0; i < s.length; i++) { t = cur + s.charAt(i); if (tw(t, fs, bold) > maxW && cur) { lines.push(cur); cur = s.charAt(i); } else cur = t; } if (cur) lines.push(cur); return lines; }
+    s.split(" ").forEach(function (w) { t = cur ? cur + " " + w : w; if (tw(t, fs, bold) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
+    if (cur) lines.push(cur); return lines;
+  }
+  function cjName(ch) { return "G" + ch.charCodeAt(0).toString(16); }
+  // CJK text is drawn from glyph outlines (Form XObjects), so it needs no embedded font; bold is a double strike
+  function cjText(P, x, y, fs, s, bold, col) {
+    var o = [(col ? rgbOps(col) : "0 0 0") + " rg"], px = x, i, ch, g;
+    for (i = 0; i < s.length; i++) {
+      ch = s.charAt(i); g = CJ.a[ch]; if (g === undefined) g = 500;
+      if (ch !== " " && CJ.p[ch]) {
+        cjUsed[ch] = true;
+        o.push("q " + pdfNum(fs) + " 0 0 " + pdfNum(fs) + " " + pdfNum(px) + " " + pdfNum(y) + " cm /" + cjName(ch) + " Do Q");
+        if (bold) o.push("q " + pdfNum(fs) + " 0 0 " + pdfNum(fs) + " " + pdfNum(px + fs * 0.03) + " " + pdfNum(y) + " cm /" + cjName(ch) + " Do Q");
+      }
+      px += g * fs / 1000;
+    }
+    P.push(o.join(" "));
+  }
+  function pText(P, x, y, fs, s, bold, col) {
+    if (isCjk(s)) return cjText(P, x, y, fs, s, bold, col);
+    P.push((col ? rgbOps(col) : "0 0 0") + " rg BT /F" + (bold ? 2 : 1) + " " + pdfNum(fs) + " Tf " + pdfNum(x) + " " + pdfNum(y) + " Td " + pdfStr(s) + " Tj ET");
+  }
+  var PDF_LOCALE = { en: "en", es: "es", pt: "pt-BR", de: "de", ja: "ja", zh: "zh-TW" };
+  function nf1(v, lang) { try { return v.toLocaleString(PDF_LOCALE[lang] || "en", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); } catch (e) { return v.toFixed(1); } }
+  // tile edges along one axis: stitch charts split the axis into equal parts of at most per cells (no sliver pages), bead boards are fixed 29 cells
+  function tileEdges(n, per, even) {
+    var k = Math.ceil(n / per), e = [0], i;
+    for (i = 1; i < k; i++) e.push(even ? Math.round(i * n / k) : i * per);
+    e.push(n); return e;
+  }
+  // layout shared by the PDF and the preview text of the format picker: stitch pages hold at most 32 x 45 stitches, bead charts use 29 x 29 boards
   function patternInfo(img, mode) {
     var st = colourStats(img), w = img.width, h = img.height, bead = mode === "bead";
-    var tc = bead ? 29 : 30, tr = bead ? 29 : 45, cs = 16;
-    if (!bead && w <= tc && h <= tr) cs = Math.max(8, Math.min(24, Math.floor(505 / w), Math.floor(730 / h)));
-    var nx = Math.ceil(w / tc), ny = Math.ceil(h / tr);
-    return { st: st, w: w, h: h, bead: bead, tc: tc, tr: tr, cs: cs, nx: nx, ny: ny, tiles: nx * ny, colours: st.list.length, total: st.total };
+    var ex = tileEdges(w, bead ? 29 : 32, !bead), ey = tileEdges(h, bead ? 29 : 45, !bead), nx = ex.length - 1, ny = ey.length - 1, cs = 16;
+    if (!bead && nx === 1 && ny === 1) cs = Math.max(8, Math.min(24, Math.floor(505 / w), Math.floor(730 / h)));
+    return { st: st, w: w, h: h, bead: bead, ex: ex, ey: ey, cs: cs, nx: nx, ny: ny, tiles: nx * ny, colours: st.list.length, total: st.total };
+  }
+  // CIE76 colour difference; near-identical shades of an automatic palette are merged for the chart, CSV and palette exports
+  function labOf(c) {
+    var v = [c[0], c[1], c[2]].map(function (u) { u /= 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); });
+    var X = (0.4124564 * v[0] + 0.3575761 * v[1] + 0.1804375 * v[2]) / 0.95047, Y = 0.2126729 * v[0] + 0.7151522 * v[1] + 0.072175 * v[2], Z = (0.0193339 * v[0] + 0.119192 * v[1] + 0.9503041 * v[2]) / 1.08883;
+    var f = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
+    return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+  }
+  function mergeNear(img, thr) {
+    var st = colourStats(img), reps = [], to = {}, i, j;
+    st.list.forEach(function (e) {
+      var lab = labOf(e.c), best = null, bd = thr;
+      for (j = 0; j < reps.length; j++) {
+        var a = reps[j].lab, d0 = lab[0] - a[0]; if (d0 >= thr || d0 <= -thr) continue;
+        var d1 = lab[1] - a[1], d2 = lab[2] - a[2], dd = Math.sqrt(d0 * d0 + d1 * d1 + d2 * d2);
+        if (dd < bd) { bd = dd; best = reps[j]; }
+      }
+      if (!best) { best = { e: e, lab: lab }; reps.push(best); }
+      to[e.hex] = best.e;
+    });
+    if (reps.length === st.list.length) return img;
+    var out = new ImageData(img.width, img.height), d = img.data, o = out.data;
+    for (i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) { o[i] = d[i]; o[i + 1] = d[i + 1]; o[i + 2] = d[i + 2]; o[i + 3] = d[i + 3]; continue; }
+      var t = to[hex2(d[i]) + hex2(d[i + 1]) + hex2(d[i + 2])];
+      o[i] = t.c[0]; o[i + 1] = t.c[1]; o[i + 2] = t.c[2]; o[i + 3] = 255;
+    }
+    return out;
   }
   function patternPdf(img, opt) {
-    var info = patternInfo(img, opt.mode), st = info.st, bead = info.bead, L = PDF_L[opt.lang] || PDF_L.en;
+    var info = patternInfo(img, opt.mode), st = info.st, bead = info.bead, lang = opt.lang, L = PDF_L[lang] || PDF_L.en;
+    CJ = (lang === "ja" || lang === "zh") && opt.cjk ? opt.cjk : null; cjUsed = {};
+    if (!CJ && (lang === "ja" || lang === "zh")) { L = PDF_L.en; lang = "en"; }
     if (!st.total || st.list.length > SYMBOLS.length) return null;
-    var w = info.w, h = info.h, tc = info.tc, tr = info.tr, cs = info.cs, idx = {}, pages = [], P, y, i, x;
+    var w = info.w, h = info.h, ex = info.ex, ey = info.ey, cs = info.cs, idx = {}, pages = [], P, y, i, x;
     st.list.forEach(function (e, n) { idx[e.hex] = n; });
     var cell = new Int16Array(w * h), d = img.data;
     for (i = 0; i < w * h; i++) cell[i] = d[i * 4 + 3] < 128 ? -1 : idx[hex2(d[i * 4]) + hex2(d[i * 4 + 1]) + hex2(d[i * 4 + 2])];
     var newPage = function () { P = []; pages.push(P); return P; };
+    var GREY = [90, 90, 90];
     // ----- page 1: summary and colour legend
     newPage(); y = 842 - 36;
     pText(P, 36, y - 16, 20, bead ? L.beadTitle : L.stitchTitle, true); y -= 38;
@@ -505,49 +595,51 @@
     pText(P, 36, y, 11, tpl(L.colours, { n: st.list.length }), false); y -= 16;
     pText(P, 36, y, 11, tpl(bead ? L.totB : L.totS, { n: st.total }), false); y -= 20;
     if (bead) {
-      pText(P, 36, y, 10, tpl(L.beadSize, { cx: (w * 0.5).toFixed(1), cy: (h * 0.5).toFixed(1) }), false); y -= 14;
+      pText(P, 36, y, 10, tpl(L.beadSize, { cx: nf1(w * 0.5, lang), cy: nf1(h * 0.5, lang) }), false); y -= 14;
       pText(P, 36, y, 10, tpl(L.boards, { bx: info.nx, by: info.ny }), false); y -= 22;
     } else {
-      wrapText(L.fabric, 10, 523).forEach(function (ln) { pText(P, 36, y, 10, ln, true); y -= 13; });
-      [11, 14, 18].forEach(function (ct) { pText(P, 36, y, 10, tpl(L.fabricRow, { ct: ct, a: (w / ct).toFixed(1), b: (h / ct).toFixed(1), cx: (w / ct * 2.54).toFixed(1), cy: (h / ct * 2.54).toFixed(1) }), false); y -= 13; });
+      wrapText(L.fabric, 10, 523, true).forEach(function (ln) { pText(P, 36, y, 10, ln, true); y -= 13; });
+      [11, 14, 18].forEach(function (ct) { pText(P, 36, y, 10, tpl(L.fabricRow, { ct: ct, pm: Math.round(ct / 2.54 * 10), a: nf1(w / ct, lang), b: nf1(h / ct, lang), cx: nf1(w / ct * 2.54, lang), cy: nf1(h / ct * 2.54, lang) }), false); y -= 13; });
       y -= 10;
     }
-    var legendHead = function (title) {
-      pText(P, 36, y, 12, title, true); y -= 17;
-      pText(P, 36, y, 9, L.hSym, true, [90, 90, 90]); pText(P, 72, y, 9, "HEX", true, [90, 90, 90]); pText(P, 150, y, 9, "RGB", true, [90, 90, 90]); pText(P, 250, y, 9, L.hCnt, true, [90, 90, 90]); y -= 6;
-    };
-    legendHead(L.legend);
-    st.list.forEach(function (e) {
-      if (y < 80) { newPage(); y = 842 - 36; legendHead(L.legendC); }
-      y -= 15;
-      P.push(rgbOps(e.c) + " rg 36 " + pdfNum(y - 3) + " 22 13 re f 0.3 G 0.4 w 36 " + pdfNum(y - 3) + " 22 13 re S");
-      pText(P, 47 - symW(e.sym, 9) / 2, y + 0.5, 9, e.sym, false, inkFor(e.c));
-      pText(P, 72, y, 9, "#" + e.hex, false); pText(P, 150, y, 9, e.c[0] + ", " + e.c[1] + ", " + e.c[2], false); pText(P, 250, y, 9, String(e.n), false);
+    // legend: one column up to 24 colours, two columns above; the row height is chosen so the legend and the note stay on this page
+    var noteLines = wrapText(L.note, 8, 523), ncol = st.list.length > 24 ? 2 : 1, perCol = Math.ceil(st.list.length / ncol), colW = 523 / ncol;
+    var hexX = Math.max(tw(L.hSym, 9, true), 22) + 12, rgbX = hexX + tw("#000000", 9) + 14, cntX = rgbX + tw("255, 255, 255", 9) + 14;
+    var rowH = Math.max(11, Math.min(15, (y - 17 - 6 - 28 - (noteLines.length * 11 + 14) - 36) / perCol)), boxH = Math.min(13, rowH - 2);
+    pText(P, 36, y, 12, L.legend, true); y -= 17;
+    for (i = 0; i < ncol; i++) { var hx = 36 + i * colW; pText(P, hx, y, 9, L.hSym, true, GREY); pText(P, hx + hexX, y, 9, "HEX", true, GREY); pText(P, hx + rgbX, y, 9, "RGB", true, GREY); pText(P, hx + cntX, y, 9, L.hCnt, true, GREY); }
+    y -= 6;
+    var y0 = y;
+    st.list.forEach(function (e, n) {
+      var col = Math.floor(n / perCol), row = n % perCol, lx = 36 + col * colW, ry = y0 - (row + 1) * rowH;
+      P.push(rgbOps(e.c) + " rg " + lx + " " + pdfNum(ry - 3) + " 22 " + pdfNum(boxH) + " re f 0.3 G 0.4 w " + lx + " " + pdfNum(ry - 3) + " 22 " + pdfNum(boxH) + " re S");
+      pText(P, lx + 11 - symW(e.sym, 9) / 2, ry + (boxH - 13) / 2 + 0.5, 9, e.sym, false, inkFor(e.c));
+      pText(P, lx + hexX, ry, 9, "#" + e.hex, false); pText(P, lx + rgbX, ry, 9, e.c[0] + ", " + e.c[1] + ", " + e.c[2], false); pText(P, lx + cntX, ry, 9, String(e.n), false);
     });
-    y -= 20;
-    wrapText(L.note, 8, 523).forEach(function (ln) { if (y < 50) { newPage(); y = 842 - 36; } pText(P, 36, y, 8, ln, false, [90, 90, 90]); y -= 11; });
+    y = y0 - perCol * rowH - 20;
+    noteLines.forEach(function (ln) { if (y < 50) { newPage(); y = 842 - 36; } pText(P, 36, y, 8, ln, false, GREY); y -= 11; });
     // ----- overview with the page / board map (only when the chart has more than one page)
     if (info.tiles > 1) {
-    newPage(); y = 842 - 36;
-    pText(P, 36, y - 14, 16, L.overview, true); pText(P, 36, y - 30, 9, bead ? L.ovB : L.ovS, false, [90, 90, 90]);
-    var oc = Math.min(523 / w, 700 / h), ox = 36 + (523 - w * oc) / 2, oy = 842 - 36 - 44, runs = {}, yy, k;
-    for (yy = 0; yy < h; yy++) { x = 0; while (x < w) { k = cell[yy * w + x]; if (k < 0) { x++; continue; } var x0 = x; while (x < w && cell[yy * w + x] === k) x++; (runs[k] = runs[k] || []).push(pdfNum(ox + x0 * oc) + " " + pdfNum(oy - (yy + 1) * oc - 0.15) + " " + pdfNum((x - x0) * oc + 0.15) + " " + pdfNum(oc + 0.15) + " re"); } }
-    Object.keys(runs).forEach(function (kk) { P.push(rgbOps(st.list[+kk].c) + " rg " + runs[kk].join(" ") + " f"); });
-    var tl = [];
-    for (i = 0; i <= info.nx; i++) { var lx = ox + Math.min(w, i * tc) * oc; tl.push(pdfNum(lx) + " " + pdfNum(oy) + " m " + pdfNum(lx) + " " + pdfNum(oy - h * oc) + " l"); }
-    for (i = 0; i <= info.ny; i++) { var ly = oy - Math.min(h, i * tr) * oc; tl.push(pdfNum(ox) + " " + pdfNum(ly) + " m " + pdfNum(ox + w * oc) + " " + pdfNum(ly) + " l"); }
-    P.push("0.85 0.1 0.1 RG 0.9 w " + tl.join(" ") + " S");
-    for (var ty = 0; ty < info.ny; ty++) for (var tx = 0; tx < info.nx; tx++) {
-      var lab = bead ? (ty + 1) + "-" + (tx + 1) : String(ty * info.nx + tx + 1), fsz = Math.max(6, Math.min(16, tc * oc * 0.28));
-      pText(P, ox + tx * tc * oc + 3, oy - ty * tr * oc - fsz - 2, fsz, lab, true, [200, 20, 20]);
-    }
+      newPage(); y = 842 - 36;
+      pText(P, 36, y - 14, 16, L.overview, true); pText(P, 36, y - 30, 9, bead ? L.ovB : L.ovS, false, GREY);
+      var oc = Math.min(523 / w, 700 / h), ox = 36 + (523 - w * oc) / 2, oy = 842 - 36 - 44, runs = {}, yy, k;
+      for (yy = 0; yy < h; yy++) { x = 0; while (x < w) { k = cell[yy * w + x]; if (k < 0) { x++; continue; } var x0 = x; while (x < w && cell[yy * w + x] === k) x++; (runs[k] = runs[k] || []).push(pdfNum(ox + x0 * oc) + " " + pdfNum(oy - (yy + 1) * oc - 0.15) + " " + pdfNum((x - x0) * oc + 0.15) + " " + pdfNum(oc + 0.15) + " re"); } }
+      Object.keys(runs).forEach(function (kk) { P.push(rgbOps(st.list[+kk].c) + " rg " + runs[kk].join(" ") + " f"); });
+      var tl = [];
+      for (i = 0; i <= info.nx; i++) { var lx2 = ox + ex[i] * oc; tl.push(pdfNum(lx2) + " " + pdfNum(oy) + " m " + pdfNum(lx2) + " " + pdfNum(oy - h * oc) + " l"); }
+      for (i = 0; i <= info.ny; i++) { var ly = oy - ey[i] * oc; tl.push(pdfNum(ox) + " " + pdfNum(ly) + " m " + pdfNum(ox + w * oc) + " " + pdfNum(ly) + " l"); }
+      P.push("0.85 0.1 0.1 RG 0.9 w " + tl.join(" ") + " S");
+      for (var ty = 0; ty < info.ny; ty++) for (var tx = 0; tx < info.nx; tx++) {
+        var lab = bead ? (ty + 1) + "-" + (tx + 1) : String(ty * info.nx + tx + 1), fsz = Math.max(6, Math.min(16, (ex[tx + 1] - ex[tx]) * oc * 0.28));
+        pText(P, ox + ex[tx] * oc + 3, oy - ey[ty] * oc - fsz - 2, fsz, lab, true, [200, 20, 20]);
+      }
     }
     // ----- chart pages
     for (var ty2 = 0; ty2 < info.ny; ty2++) for (var tx2 = 0; tx2 < info.nx; tx2++) {
-      var cx0 = tx2 * tc, cx1 = Math.min(w, cx0 + tc), cy0 = ty2 * tr, cy1 = Math.min(h, cy0 + tr), nc = cx1 - cx0, nr = cy1 - cy0;
+      var cx0 = ex[tx2], cx1 = ex[tx2 + 1], cy0 = ey[ty2], cy1 = ey[ty2 + 1], nc = cx1 - cx0, nr = cy1 - cy0;
       newPage();
       var head = bead ? tpl(L.chartB, { br: ty2 + 1, bc: tx2 + 1, BR: info.ny, BC: info.nx, x1: cx0 + 1, x2: cx1, y1: cy0 + 1, y2: cy1 }) : tpl(L.chartS, { n: ty2 * info.nx + tx2 + 1, x1: cx0 + 1, x2: cx1, y1: cy0 + 1, y2: cy1 });
-      pText(P, 36, 842 - 46, 10, head, true);
+      wrapText(head, 10, 523, true).forEach(function (ln, n) { pText(P, 36, 842 - 46 - n * 13, 10, ln, true); });
       var gw = nc * cs, gh = nr * cs, gx = (595 - gw) / 2, top = 842 - 46 - 26, gy = top - gh, fs = cs * 0.6, byc = {}, counts = {};
       for (var r = 0; r < nr; r++) for (var c = 0; c < nc; c++) {
         var kk2 = cell[(cy0 + r) * w + cx0 + c]; if (kk2 < 0) continue;
@@ -568,21 +660,27 @@
         keys.forEach(function (kk4, n) { var e = st.list[kk4], col = n % 5, row = Math.floor(n / 5), bx = 36 + col * 105, byy = by2 - 16 - row * 15; P.push(rgbOps(e.c) + " rg " + bx + " " + pdfNum(byy - 2) + " 14 12 re f 0.3 G 0.4 w " + bx + " " + pdfNum(byy - 2) + " 14 12 re S"); pText(P, bx + 7 - symW(e.sym, 8) / 2, byy + 0.5, 8, e.sym, false, inkFor(e.c)); pText(P, bx + 19, byy, 9, String(counts[kk4]), false); });
       }
     }
-    // ----- assemble: objects 1 catalog, 2 pages, 3-4 fonts, then (page, content) pairs
-    var N = pages.length, out = "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n", offs = [];
+    // ----- assemble: objects 1 catalog, 2 pages, 3-4 fonts, (page, content) pairs, the Info dictionary, then the glyph forms
+    var N = pages.length, streams = pages.map(function (ops, n) {
+      var all = ops.concat([]), foot = "PixelSnap · " + tpl(L.page, { n: n + 1, N: N });
+      pText(all, 297.5 - tw(foot, 8) / 2, 22, 8, foot, false, [128, 128, 128]);
+      return all.join("\n");
+    });
+    var glyphs = Object.keys(cjUsed).sort(), gref = {}, base = 6 + 2 * N;
+    glyphs.forEach(function (ch, n) { gref[cjName(ch)] = base + n; });
+    var xo = glyphs.length ? " /XObject << " + glyphs.map(function (ch) { return "/" + cjName(ch) + " " + gref[cjName(ch)] + " 0 R"; }).join(" ") + " >>" : "";
+    var out = "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n", offs = [];
     var obj = function (n, body) { offs[n] = out.length; out += n + " 0 obj\n" + body + "\nendobj\n"; };
     var kids = []; for (i = 0; i < N; i++) kids.push((5 + 2 * i) + " 0 R");
     obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + N + " >>");
     obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-    pages.forEach(function (ops, n) {
-      var all = ops.concat([]); // footer
-      all.push("0.5 0.5 0.5 rg BT /F1 8 Tf " + pdfNum(297.5 - 24) + " 22 Td " + pdfStr("PixelSnap · " + tpl(L.page, { n: n + 1, N: N })) + " Tj ET");
-      var stream = all.join("\n");
-      obj(5 + 2 * n, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * n) + " 0 R >>");
+    streams.forEach(function (stream, n) {
+      obj(5 + 2 * n, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>" + xo + " >> /Contents " + (6 + 2 * n) + " 0 R >>");
       obj(6 + 2 * n, "<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream");
     });
-    obj(5 + 2 * N, "<< /Title " + pdfStr((bead ? L.beadTitle : L.stitchTitle) + " - PixelSnap") + " /Producer (PixelSnap) >>");
-    var xref = out.length, total = 6 + 2 * N;
+    obj(5 + 2 * N, "<< /Title " + pdfText((bead ? L.beadTitle : L.stitchTitle) + " - PixelSnap") + " /Producer (PixelSnap) >>");
+    glyphs.forEach(function (ch) { var s = CJ.p[ch] + " f"; obj(gref[cjName(ch)], "<< /Type /XObject /Subtype /Form /BBox [-150 -350 1250 1150] /Matrix [0.001 0 0 0.001 0 0] /Length " + s.length + " >>\nstream\n" + s + "\nendstream"); });
+    var xref = out.length, total = base + glyphs.length;
     out += "xref\n0 " + total + "\n0000000000 65535 f \n";
     for (i = 1; i < total; i++) out += ("0000000000" + offs[i]).slice(-10) + " 00000 n \n";
     out += "trailer\n<< /Size " + total + " /Root 1 0 R /Info " + (5 + 2 * N) + " 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
@@ -645,17 +743,26 @@
   }
 
   function msg(t) { $("msg").textContent = t; }
+  var passOffer = null; // { days, price_usd } while the one-time Pro pass is on sale
+  function passUrl() { return (PREFIXES[CUR] || "") + "/pricing#pass"; }
   function refreshStatus() {
     return api("/api/status").then(function (j) {
       isPro = j.plan === "pro"; updateFormat();
+      passOffer = j.pass_offer || null;
       var manage = ' · <a href="' + (ZH ? "/zh-tw/license" : "/license") + '">' + T("Manage / lost key", "管理／找回授權碼") + "</a>";
-      if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
+      if (j.plan === "pro" && j.kind === "pass" && j.expires_at) {
+        store.set("ps_pass_until", j.expires_at);
+        var left = Date.parse(j.expires_at) - Date.now();
+        $("plan").innerHTML = F("Plan: <b>Pro pass</b> (ends {t})", "方案：<b>Pro 通行證</b>（{t} 結束）", { t: fmtTime(j.expires_at) }) +
+          (left < 864e5 ? ' · <a href="' + (PREFIXES[CUR] || "") + '/pricing">' + T("Keep Pro", "繼續使用 Pro") + "</a>" : "") + manage;
+      } else if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
       else {
         if (j.shared) msg(T("This key was used on too many browsers today; Pro is paused on this browser until tomorrow.", "這組授權碼今天在太多瀏覽器使用，這個瀏覽器的 Pro 暫停到明天。"));
+        else if (license && passEnded()) msg(T("Your Pro pass has ended. You can still export PNG with the free settings, or get Pro again.", "Pro 通行證已到期。用免費設定仍可匯出 PNG，或再次購買 Pro。"));
         else if (license) msg(T("License key invalid or expired; you are on the free plan.", "授權碼無效或已過期，已改回免費版"));
         $("plan").innerHTML = F("Plan: Free · <b>{n}</b> exports left today", "方案：免費 · 今日剩 <b>{n}</b> 次匯出", { n: j.remaining }) +
           (j.resetAt ? '<br><small>' + F("Resets {t} (your time)", "重置時間：{t}（你的時區）", { t: fmtTime(j.resetAt) }) + "</small>" : "") +
-          ' · <a href="' + (PREFIXES[CUR] || "") + "/pricing" + '">' + T("Upgrade", "升級 Pro") + "</a>";
+          ' · <a href="' + (PREFIXES[CUR] || "") + "/pricing" + '">' + T("Upgrade", "升級 Pro") + "</a>" + passLink(" · ");
       }
     }).catch(function () { $("plan").textContent = T("Cannot reach the server.", "無法連線到伺服器"); });
   }
@@ -669,21 +776,40 @@
   var PRO_NAMES = { width: function (d) { return F("output width over 64 px (yours: {w} px)", "輸出寬度超過 64 px（目前 {w} px）", { w: d.w }); }, height: function (d) { return F("image height over {h} px", "圖片高度超過 {h} px", { h: 512 }); }, scale: T("upscale over ×4", "放大超過 ×4"), spritesheet: T("sprite sheet batch", "精靈圖批次"), palette: T("this palette", "這個調色盤"), dither: T("Floyd–Steinberg dithering", "Floyd–Steinberg 抖色") };
   function proName(f, d) { var n = PRO_NAMES[f]; return typeof n === "function" ? n(d) : (n || f); }
   // a message with a link to the localized pricing page (paywall and daily-limit messages)
-  function msgUp(text) { var m = $("msg"); m.textContent = text + " "; var a = document.createElement("a"); a.href = (PREFIXES[CUR] || "") + "/pricing"; a.textContent = T("Upgrade", "升級 Pro"); m.appendChild(a); }
+  function msgUp(text) {
+    var m = $("msg"); m.textContent = text + " "; var a = document.createElement("a"); a.href = (PREFIXES[CUR] || "") + "/pricing"; a.textContent = T("Upgrade", "升級 Pro"); m.appendChild(a);
+    if (passOffer) { var b = document.createElement("a"); b.href = passUrl(); b.textContent = F("or a {d}-day pass, US${p}", "或 {d} 日通行證 US${p}", { d: passOffer.days, p: passOffer.price_usd }); m.appendChild(document.createTextNode(" · ")); m.appendChild(b); }
+  }
+  function passLink(sep) { return passOffer ? sep + '<a href="' + passUrl() + '">' + F("or a {d}-day pass, US${p}", "或 {d} 日通行證 US${p}", { d: passOffer.days, p: passOffer.price_usd }) + "</a>" : ""; }
+  // a key that was a Pro pass and is past its end time: say so once instead of the generic "invalid or expired"
+  function passEnded() { var u = store.get("ps_pass_until"); if (!u || Date.parse(u) > Date.now() || store.get("ps_pass_msg") === u) return false; store.set("ps_pass_msg", u); return true; }
 
   // ---------------- export format picker (PNG is free; the others are Pro and are decided by /api/export) ----------------
   var FMT_SHORT = { png: "PNG", svg: "SVG", indexed: "PNG (indexed)", palette: "GPL · HEX · PAL", stitch: "PDF", bead: "PDF", csv: "CSV" };
   function tooMany(c, m) { return F("This format needs at most {m} colours; your image has {c}. Pick a palette with fewer colours.", "這個格式最多 {m} 色，你的圖片有 {c} 色。請改用色數較少的調色盤。", { m: m, c: c }); }
   function fixedPalette(s) { return ["pico8", "gameboy", "nes", "endesga32", "cga", "custom"].indexOf(s.palette) >= 0; }
+  // near-identical shades (CIE76 dE < 3) of an automatic palette are merged for the chart, CSV and palette exports; the preview text below uses the same image
+  var mergeCache = { src: null, key: "", out: null };
+  function fmtImage(f, im, s) {
+    if (f === "svg" || f === "indexed" || fixedPalette(s)) return im;
+    var key = s.palette + "/" + s.ncol;
+    if (mergeCache.src !== im || mergeCache.key !== key) mergeCache = { src: im, key: key, out: mergeNear(im, 3) };
+    return mergeCache.out;
+  }
+  function boardTip(w) {
+    var m = Math.round(w / 29) * 29;
+    return m >= 29 && m !== w && Math.abs(w - m) <= 8 ? " " + F("Tip: a width of {w} px fills the 29-bead boards exactly (it is {y} px now, so the last board is only partly used).", "提示：寬度 {w} px 剛好鋪滿 29 顆的豆板（目前 {y} px，最後一塊豆板只用到一部分）。", { w: m, y: w }) : "";
+  }
   function updateFormat() {
     var sel = $("format"); if (!sel) return;
     var f = sel.value, opt = sel.options[sel.selectedIndex], extra = "", im = results.length === 1 ? results[0] : null;
+    if (f !== "png" && im) im = fmtImage(f, im, settings());
     if (f !== "png" && im) {
       if (f === "stitch" || f === "bead") {
         var pi = patternInfo(im, f);
         extra = pi.colours > 64 ? tooMany(pi.colours, 64) : f === "stitch"
           ? F("Your image would give: {c} colours, {w}×{h} stitches on {p} chart pages.", "你的圖片會得到：{c} 色，{w}×{h} 針，圖紙 {p} 頁。", { c: pi.colours, w: im.width, h: im.height, p: pi.tiles })
-          : F("Your image would give: {c} colours, {w}×{h} beads on {b} boards.", "你的圖片會得到：{c} 色，{w}×{h} 顆，{b} 塊拼豆板。", { c: pi.colours, w: im.width, h: im.height, b: pi.tiles });
+          : F("Your image would give: {c} colours, {w}×{h} beads on {b} boards.", "你的圖片會得到：{c} 色，{w}×{h} 顆，{b} 塊拼豆板。", { c: pi.colours, w: im.width, h: im.height, b: pi.tiles }) + boardTip(im.width);
       } else {
         var n = colourStats(im).list.length;
         extra = (f === "indexed" || f === "palette") && n > 256 ? tooMany(n, 256) : F("Your image would give: {c} colours, {w}×{h} px.", "你的圖片會得到：{c} 色，{w}×{h} px。", { c: n, w: im.width, h: im.height });
@@ -691,12 +817,21 @@
     } else if (f !== "png" && results.length > 1) extra = T("Choose a single image for this export format.", "這個匯出格式請只選一張圖片。");
     $("fmtHint").textContent = (opt.getAttribute("data-desc") || "") + (extra ? " " + extra : "");
     $("fmtUp").hidden = f === "png" || isPro;
-    if (f !== "png") $("export").textContent = F("Export {f}", "匯出 {f}", { f: FMT_SHORT[f] });
+    $("export").textContent = f !== "png" ? F("Export {f}", "匯出 {f}", { f: FMT_SHORT[f] }) : results.length > 1 ? T("Export sprite sheet ZIP", "匯出精靈圖 ZIP") : T("Export PNG", "匯出 PNG");
   }
+  // paywall copy per format (402 for the format alone): PNG stays free, the chart / file is what Pro adds
+  var PAYWALL = {
+    svg: ["PNG is free. The SVG vector export (sharp at any size) is Pro.", "PNG 免費。SVG 向量匯出（任何尺寸都清晰）是 Pro 功能。"],
+    indexed: ["PNG is free. The indexed PNG with a colour table is Pro.", "PNG 免費。含色表的索引色 PNG 是 Pro 功能。"],
+    palette: ["PNG is free. The palette files (GPL, HEX, PAL) are Pro.", "PNG 免費。調色盤檔（GPL、HEX、PAL）是 Pro 功能。"],
+    stitch: ["PNG is free. The cross-stitch chart (symbols, per-colour counts, printable pages) is Pro.", "PNG 免費。十字繡圖紙（符號、各色數量、可列印頁面）是 Pro 功能。"],
+    bead: ["PNG is free. The bead chart (symbols, per-colour counts, printable boards) is Pro.", "PNG 免費。拼豆圖紙（符號、各色數量、可列印豆板）是 Pro 功能。"],
+    csv: ["PNG is free. The colour list with per-colour counts (CSV) is Pro.", "PNG 免費。各色數量的顏色清單（CSV）是 Pro 功能。"]
+  };
   PRO_NAMES.format = function () { var sel = $("format"); return sel.options[sel.selectedIndex].textContent.replace(/ · Pro$/, ""); };
   // builds the file for a Pro format from the current result and downloads it; false when it cannot (message shown)
-  function exportFormat(fmt, s) {
-    var im = results[0], cols, bytes, mk = function (data, type) { return new Blob([data], { type: type }); };
+  function exportFormat(fmt, s, cjk) {
+    var im = fmtImage(fmt, results[0], s), cols, bytes, mk = function (data, type) { return new Blob([data], { type: type }); };
     if (fmt === "svg") { download(mk(svgText(im, s.scale), "image/svg+xml"), "pixelsnap.svg"); return true; }
     if (fmt === "csv") { download(mk(colourCsv(im), "text/csv"), "pixelsnap_colours.csv"); return true; }
     if (fmt === "indexed" || fmt === "palette") {
@@ -705,9 +840,16 @@
       if (fmt === "indexed") { bytes = indexedPng(im, cols); if (!bytes) { msg(tooMany(cols.length + 1, 256)); return false; } download(mk(bytes, "image/png"), "pixelsnap_indexed.png"); return true; }
       download(zip([{ name: "pixelsnap_palette.gpl", data: gplText(cols, "PixelSnap") }, { name: "pixelsnap_palette.hex", data: hexText(cols) }, { name: "pixelsnap_palette.pal", data: palText(cols) }]), "pixelsnap_palette.zip"); return true;
     }
-    bytes = patternPdf(im, { mode: fmt, lang: CUR });
+    bytes = patternPdf(im, { mode: fmt, lang: CUR, cjk: cjk });
     if (!bytes) { msg(tooMany(colourStats(im).list.length, 64)); return false; }
     download(mk(bytes, "application/pdf"), fmt === "stitch" ? "pixelsnap_cross-stitch_chart.pdf" : "pixelsnap_bead_chart.pdf"); return true;
+  }
+  // ja / zh charts draw their labels from a small glyph file that is loaded on first use; if it cannot be loaded the chart falls back to English labels
+  var cjkCache = {};
+  function loadCjk(lang) {
+    if (lang !== "ja" && lang !== "zh") return Promise.resolve(null);
+    if (!cjkCache[lang]) cjkCache[lang] = fetch("/static/cjk-" + lang + ".json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (j) { if (!j) delete cjkCache[lang]; return j; });
+    return cjkCache[lang];
   }
   $("format").addEventListener("change", updateFormat);
 
@@ -719,12 +861,20 @@
     $("export").disabled = true;
     api("/api/export", { method: "POST", body: JSON.stringify({ width: maxW, height: maxH, scale: s.scale, palette: s.palette, dither: s.dither, gridfix: s.gridfix, kind: results.length > 1 ? "sheet" : "single", frames: results.length, format: fmt }) })
       .then(function (j) {
-        if (j._status === 402) { msgUp(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: (j.features || []).map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) })); return; }
+        if (j._status === 402) {
+          var fs = j.features || [];
+          if (fs.length === 1 && fs[0] === "format" && PAYWALL[fmt]) msgUp(T(PAYWALL[fmt][0], PAYWALL[fmt][1]));
+          else if (fs.indexOf("format") >= 0) msgUp(F("Pro needed for: {list}. Choose PNG with the free settings to export for free, or upgrade.", "需要 Pro：{list}。選擇 PNG 並使用免費設定即可免費匯出，或升級 Pro。", { list: fs.map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) }));
+          else msgUp(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: fs.map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) }));
+          return;
+        }
         if (j._status === 429) { msgUp(F("You used today's {n} free exports. Resets {t}.", "今天的 {n} 次免費匯出已用完，重置時間 {t}。", { n: j.limit, t: fmtTime(j.resetAt) })); refreshStatus(); return; }
         if (j._status === 403) { msg(T("This key was used on too many browsers today.", "這組授權碼今天在太多瀏覽器使用。")); return; }
         if (!j.ok) { msg(T("Export failed, please try again.", "匯出失敗，請稍後再試")); return; }
         var k = s.scale, done;
-        if (fmt !== "png") { if (!exportFormat(fmt, s)) return; done = Promise.resolve(); }
+        if (fmt !== "png") {
+          done = (fmt === "stitch" || fmt === "bead" ? loadCjk(CUR) : Promise.resolve(null)).then(function (cjk) { if (!exportFormat(fmt, s, cjk)) throw "stop"; });
+        }
         else if (results.length === 1) { done = new Promise(function (res) { scaled(results[0], k).toBlob(function (b) { download(b, "pixelsnap.png"); res(); }); }); }
         else {
           var base = "pixelsnap_sheet", L = layoutSheet(results, { scale: k, padding: s.padding, trim: s.trim });
@@ -737,7 +887,7 @@
             ]), base + ".zip");
           });
         }
-        return done.then(function () { msg(j.plan === "pro" ? T("Exported.", "已匯出") : F("Exported. {n} left today.", "已匯出，今日還剩 {n} 次", { n: j.remaining })); refreshStatus(); });
+        return done.then(function () { msg(j.plan === "pro" ? T("Exported.", "已匯出") : F("Exported. {n} left today.", "已匯出，今日還剩 {n} 次", { n: j.remaining })); refreshStatus(); }, function (e) { if (e !== "stop") throw e; });
       }).catch(function () { msg(T("Export failed, check your connection.", "匯出失敗，請檢查網路")); })
       .then(function () { $("export").disabled = false; });
   });
@@ -761,7 +911,7 @@
   });
   $("deact").addEventListener("click", function () { license = ""; store.del(LS_KEY); msg(T("License key removed.", "已移除授權碼")); refreshStatus(); });
   if (window.__PIXELSNAP_TEST__) window.__PIXELSNAP_TEST__({ detectGrid: detectGrid, layoutSheet: layoutSheet, zip: zip });
-  // Deep-link presets from the guides, e.g. /app?width=32&palette=pico8&dither=bayer&gridfix=1&outline=1&scale=4
+  // Deep-link presets from the guides, e.g. /app?width=32&palette=pico8&dither=bayer&gridfix=1&outline=1&scale=4&format=stitch
   (function () {
     var q = new URLSearchParams(location.search), has = function (id, v) { return [].some.call($(id).options, function (o) { return o.value === v; }); };
     var w = +q.get("width"); if (w >= 8 && w <= 256) { $("width").value = w; $("wv").textContent = w; }
@@ -771,7 +921,10 @@
     var dit = q.get("dither"); if (dit && has("dither", dit)) $("dither").value = dit;
     if (q.get("gridfix") === "1") $("gridfix").checked = true;
     if (q.get("outline") === "1") $("outline").checked = true;
+    var fm = { png: "png", svg: "svg", indexed: "indexed", palette: "palette", gpl: "palette", stitch: "stitch", bead: "bead", csv: "csv" }[q.get("format")]; // e.g. format=stitch (guides) picks the export format
+    if (fm && has("format", fm)) $("format").value = fm;
     $("ncolWrap").hidden = $("palette").value !== "autoN"; $("customWrap").hidden = $("palette").value !== "custom";
+    updateFormat();
   })();
   refreshStatus();
 })();

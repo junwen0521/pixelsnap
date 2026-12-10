@@ -78,7 +78,7 @@ for (const s of slugs) {
     // every internal link resolves and stays in the page language (English fallbacks are marked hreflang="en")
     for (const m of r.txt.replace(/<a class="lang"[^>]*>/g, "").matchAll(/<a ([^>]*)>/g)) {
       const hm = /href="(\/[^"#?]*)/.exec(m[1]); if (!hm) continue;
-      const hrefp = hm[1]; if (/^\/(static|favicon)/.test(hrefp)) continue;
+      const hrefp = hm[1]; if (/^\/(static|favicon|samples)/.test(hrefp)) continue;
       const rr = await get(hrefp); assert.equal(rr.s, 200, path + " links to " + hrefp);
       if (l !== "en" && !/hreflang="en"/.test(m[1])) assert.ok(hrefp === prefix || hrefp.startsWith(prefix + "/"), path + " " + l + " page links to another language: " + hrefp);
       if (l === "en") assert.ok(!/^\/(zh-tw|ja|es|pt-br|de)(\/|$)/.test(hrefp), path + " en page links to another language: " + hrefp);

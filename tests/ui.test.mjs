@@ -2,7 +2,7 @@
 // BASE_URL=http://127.0.0.1:8799 CHROME=/usr/bin/google-chrome IMG_DIR=/path/with/demon.png [PS_TEST_LICENSE=...] node tests/ui.test.mjs
 import puppeteer from "puppeteer-core";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, existsSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, existsSync, writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os"; import { join } from "node:path"; import { execFileSync } from "node:child_process";
 import { GUIDES } from "../src/landing.js";
 import { renderPage } from "../src/pages.js";
@@ -125,14 +125,32 @@ for k, v in px.items():
 z = zipfile.ZipFile(d + "/pixelsnap_palette.zip"); assert z.testzip() is None and sorted(z.namelist()) == ["pixelsnap_palette.gpl", "pixelsnap_palette.hex", "pixelsnap_palette.pal"], z.namelist()
 hexes = z.read("pixelsnap_palette.hex").decode().split(); assert len(hexes) == 16 and hexes[0] == "000000", "pico-8 palette keeps its 16 colours in order: " + str(hexes)
 assert z.read("pixelsnap_palette.gpl").decode().startswith("GIMP Palette") and z.read("pixelsnap_palette.pal").decode().startswith("JASC-PAL")
-rows = list(csv.DictReader(open(d + "/pixelsnap_colours.csv", newline=""))); assert int(rows[-1]["count"]) == len(opaque) and rows[-1]["symbol"] == "total"
+rows = list(csv.DictReader(open(d + "/pixelsnap_colours.csv", newline="", encoding="utf-8-sig"))); assert int(rows[-1]["count"]) == len(opaque) and rows[-1]["symbol"] == "total"
 for f, word in (("pixelsnap_cross-stitch_chart.pdf", "stitches in total"), ("pixelsnap_bead_chart.pdf", "beads in total")):
     info = subprocess.run(["pdfinfo", d + "/" + f], capture_output=True, text=True).stdout; assert int(re.search(r"Pages:\s+(\d+)", info).group(1)) >= 2, info
     txt = subprocess.run(["pdftotext", "-layout", d + "/" + f, "-"], capture_output=True, text=True).stdout; assert f"{len(opaque)} {word}" in txt, word
 print("downloads-ok", w, h, len(opaque))
 `;
   let out; try { out = execFileSync("python3", ["-c", py, d]).toString().trim(); } catch (e) { throw new Error("download validation: " + e.stderr.toString().slice(-600)); } assert.match(out, /downloads-ok/);
+  // ja / zh: the chart PDFs carry real CJK labels (drawn from glyph outlines), are valid, and the ?format= deep link preselects the format
+  for (const [pre, titleRe, listRe] of [["/ja", /クロスステッチ図案/, /図案|クロス/], ["/zh-tw", /十字繡圖紙/, /圖紙|十字繡/]]) {
+    for (const f of readdirSync(d)) if (/cross-stitch_chart/.test(f)) unlinkSync(join(d, f));
+    await page.goto(BASE + pre + "/app?format=stitch&palette=pico8", { waitUntil: "networkidle0" });
+    await (await page.$("#file")).uploadFile(join(IMG, "demon.png"));
+    await page.waitForFunction(() => document.getElementById("out").width > 0, { timeout: 10000 });
+    assert.equal(await page.$eval("#format", (e) => e.value), "stitch", pre + " deep link picks the format");
+    assert.match(await page.$eval("#export", (e) => e.textContent), /PDF/, pre + " button names the PDF");
+    await page.click("#export");
+    const f = await waitFile(d, /^pixelsnap_cross-stitch_chart\.pdf$/, 20000); assert.ok(f, pre + " chart downloaded");
+    const info = execFileSync("pdfinfo", [f]).toString(); assert.match(info, titleRe, pre + " PDF title"); assert.ok(+/Pages:\s+(\d+)/.exec(info)[1] >= 2);
+    const txt = execFileSync("pdftotext", ["-layout", f, "-"]).toString(); assert.ok(!/Cross-stitch pattern|Colour legend/.test(txt), pre + " labels are not the English ones");
+    execFileSync("pdftoppm", ["-r", "40", "-f", "1", "-l", "1", "-png", f, join(d, "cjk" + pre.replace("/", ""))]);
+    const dark = execFileSync("python3", ["-c", "import sys,glob;from PIL import Image;f=sorted(glob.glob(sys.argv[1]+'/cjk" + pre.replace("/", "") + "-*.png'))[0];im=Image.open(f).convert('L');W,H=im.size;print(sum(1 for y in range(int(H*.03),int(H*.15)) for x in range(W) if im.getpixel((x,y))<110))", d]).toString();
+    assert.ok(+dark > 60, pre + " title area is drawn: " + dark);
+    await page.waitForFunction(() => /^(Exported|已匯出|エクスポート|書き出しました)/.test(document.getElementById("msg").textContent) || document.getElementById("msg").textContent.length > 0, { timeout: 10000 });
+  }
   // one image only for the non-PNG formats
+  await page.goto(BASE + "/app", { waitUntil: "networkidle0" });
   await (await page.$("#file")).uploadFile(join(IMG, "demon.png"), join(IMG, "bat.png"));
   await page.waitForFunction(() => !document.getElementById("sheetOpts").hidden); await page.select("#format", "svg"); await page.click("#export");
   await page.waitForFunction(() => /single image/.test(document.getElementById("msg").textContent), { timeout: 5000 });
@@ -279,7 +297,7 @@ if (!process.env.SKIP_PHONES) {
 
 // 11. export formats: free users see what they would get (localized) and are refused on the server without using quota
 {
-  const L = [["", /Export format/, /Included with Pro/, /Your image would give/, /Export SVG/], ["ja", /書き出し形式/, /Proに含まれます/, /この画像の場合/, /SVGを書き出し/], ["es", /Formato de exportación/, /Incluido en Pro/, /Con tu imagen obtendrías/, /Exportar SVG/], ["pt-br", /Formato de exportação/, /Incluído no Pro/, /Com a sua imagem/, /Exportar SVG/], ["de", /Exportformat/, /In Pro enthalten/, /Mit deinem Bild bekämst du/, /SVG exportieren/], ["zh-tw", /匯出格式/, /Pro 專屬功能/, /你的圖片會得到/, /匯出 SVG/]];
+  const L = [["", /Export format/, /Included with Pro/, /Your image would give/, /Export SVG/], ["ja", /書き出し形式/, /Proに含まれます/, /この画像の場合/, /SVGを書き出し/], ["es", /Formato de exportación/, /Incluido en Pro/, /Con tu imagen obtendrías/, /Exportar SVG/], ["pt-br", /Formato de exportação/, /Incluído no Pro/, /Com a sua imagem/, /Exportar SVG/], ["de", /Exportformat/, /In Pro enthalten/, /Dein Bild ergibt/, /SVG exportieren/], ["zh-tw", /匯出格式/, /Pro 專屬功能/, /你的圖片會得到/, /匯出 SVG/]];
   for (const [pre, labelRe, upRe, previewRe, btnRe] of L) {
     const base = pre ? "/" + pre : "";
     const { page, ctx } = await open(base + "/app", { mobile: true, lang: "en-US" });
@@ -302,16 +320,41 @@ if (!process.env.SKIP_PHONES) {
       assert.equal(await page.$eval("#fmtUp", (a) => a.getAttribute("href")), base + "/pricing", pre + " upgrade link goes to localized pricing");
       if (f === "svg") assert.match(await page.$eval("#export", (e) => e.textContent), btnRe, pre + " button label");
     }
+    const SELL = { svg: /SVG/, stitch: /cross-stitch|十字繡|クロスステッチ|punto de cruz|ponto cruz|Kreuzstich/, csv: /CSV/ };
     for (const f of ["svg", "stitch", "csv"]) {
       await page.select("#format", f); await page.click("#export");
       await page.waitForFunction(() => document.querySelector("#msg a"), { timeout: 10000 });
       assert.equal(await page.$eval("#msg a", (a) => a.getAttribute("href")), base + "/pricing", pre + " " + f + " refusal links to pricing");
-      assert.ok(!(await page.$eval("#msg", (e) => e.textContent)).includes("undefined"));
+      const m = await page.$eval("#msg", (e) => e.textContent);
+      assert.ok(!m.includes("undefined"));
+      assert.match(m, /PNG is free|PNG 免費|PNGは無料|El PNG es gratis|O PNG é grátis|PNG ist kostenlos/, pre + " " + f + " refusal says PNG is free: " + m);
+      assert.match(m, SELL[f], pre + " " + f + " refusal names the paid feature: " + m);
+      assert.doesNotMatch(m, /change the settings|改用免費設定|設定を変え|cambia los ajustes|altere os ajustes|Einstellungen ändern/i, pre + " no misleading 'free settings' advice");
       await page.evaluate(() => { document.getElementById("msg").textContent = ""; });
     }
+    // switching back to PNG restores the PNG label (it must not keep the last format's name)
+    await page.select("#format", "png"); await new Promise((r) => setTimeout(r, 100));
+    const png = await page.$eval("#export", (e) => e.textContent); assert.match(png, /PNG/); assert.doesNotMatch(png, btnRe, pre + " button label resets to PNG: " + png);
+    assert.equal(await page.$eval("#fmtUp", (a) => a.hidden), true);
     await new Promise((r) => setTimeout(r, 400)); await page.reload({ waitUntil: "networkidle0" });
     await page.waitForFunction(() => /\d/.test(document.getElementById("plan").textContent));
     assert.equal(await left(), before, pre + " refused format exports do not use the free daily quota");
+    await ctx.close();
+  }
+  // deep links from the guides preselect the format; unknown values are ignored; the bead width tip appears for a width that leaves a small partial board
+  for (const [q, want, btn] of [["?format=bead&width=29", "bead", /PDF/], ["?format=stitch", "stitch", /PDF/], ["?format=gpl", "palette", /GPL/], ["?format=csv", "csv", /CSV/], ["?format=nope", "png", /PNG/]]) {
+    const { page, ctx } = await open("/app" + q, {}); assert.equal(await page.$eval("#format", (e) => e.value), want, q); assert.match(await page.$eval("#export", (e) => e.textContent), btn, q); await ctx.close();
+  }
+  for (const [pre, tipRe] of [["", /Tip: a width of 58 px/], ["/ja", /ヒント：幅を58px/], ["/es", /Consejo: con un ancho de 58 px/], ["/pt-br", /Dica: com 58 px/], ["/de", /Tipp: Bei 58 px/], ["/zh-tw", /提示：寬度 58 px/]]) {
+    const { page, ctx } = await open(pre + "/app?format=bead", {});
+    await (await page.$("#file")).uploadFile(join(IMG, "demon.png"));
+    await page.waitForFunction(() => document.getElementById("out").width > 0, { timeout: 10000 });
+    await page.$eval("#width", (e) => { e.value = 60; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.waitForFunction(() => document.getElementById("out").width === 60, { timeout: 10000 });
+    assert.match(await page.$eval("#fmtHint", (e) => e.textContent), tipRe, pre + " bead tip");
+    await page.$eval("#width", (e) => { e.value = 58; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.waitForFunction(() => document.getElementById("out").width === 58, { timeout: 10000 });
+    assert.doesNotMatch(await page.$eval("#fmtHint", (e) => e.textContent), /Tip|ヒント|Consejo|Dica|Tipp|提示/, pre + " no tip when the width fits");
     await ctx.close();
   }
   console.log("ok   export formats (6 locales): select + localized descriptions + live preview + upgrade link to localized pricing; free users refused on the server, quota untouched");

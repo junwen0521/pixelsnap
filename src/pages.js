@@ -28,6 +28,8 @@ const pathIn = (o, p) => (langsOf(p).includes(o.lang) ? localPath(o.lang, p) : l
 const UPDATED = "2026-12-10";
 
 const KIT_URL = "https://godot-pixel-starter.wuyoung877.workers.dev/";
+const CRAFT_SAMPLES = { "photo-to-cross-stitch-pixel-pattern": "stitch", "photo-to-perler-bead-pattern": "bead" };
+const CRAFT_SLUGS = ["photo-to-cross-stitch-pixel-pattern", "photo-to-perler-bead-pattern"]; // guides whose payoff is a printable chart (a Pro export): the one-time pass is pitched there
 const KIT_SLUGS = ["godot-4-spriteframes-import", "pixel-art-integer-scaling", "sprite-sheet-maker"];
 // English only: the kit is sold in English. Contextual cross-sell for readers who are making a Godot game.
 function kitPromo(o) {
@@ -97,7 +99,7 @@ function layout(o, path, title, desc, body, extraHead) {
 const ldApp = (o) => '<script type="application/ld+json">' + JSON.stringify({
   "@context": "https://schema.org", "@type": "WebApplication", name: "PixelSnap", url: o.origin + href(o, "/"),
   applicationCategory: "DesignApplication", operatingSystem: "Any (browser)", inLanguage: BY[o.lang].ld,
-  offers: [{ "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" }, { "@type": "Offer", price: "4", priceCurrency: "USD", name: "Pro (monthly)" }, { "@type": "Offer", price: "29", priceCurrency: "USD", name: "Pro (yearly)" }],
+  offers: [{ "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" }, { "@type": "Offer", price: "4", priceCurrency: "USD", name: "Pro (monthly)" }, { "@type": "Offer", price: "29", priceCurrency: "USD", name: "Pro (yearly)" }].concat(o.pass ? [{ "@type": "Offer", price: o.pass.price, priceCurrency: "USD", name: "Pro pass (" + o.pass.days + " days, one-time)" }] : []),
 }) + "<\/script>";
 
 // The visitor's own time zone is filled in by app.js (.reset-utc); without JS the UTC time stays.
@@ -107,11 +109,11 @@ const resetNote = (o) => '<span class="reset-utc" data-tpl="' + esc(t(o, "resets
 const FORMAT_OPTS = [
   [ "png", "PNG (default)", "PNG（預設）", "A PNG at the chosen upscale. Several images make a sprite sheet ZIP (Pro).", "依選定放大倍率輸出 PNG；選多張圖片則輸出精靈圖 ZIP（Pro）。" ],
   [ "svg", "SVG vector", "SVG 向量圖", "Crisp vector file: one path per colour, scales to any size without blur. Opens in browsers and vector editors such as Inkscape.", "清晰的向量檔：每種顏色一個路徑，放大到任何尺寸都不會模糊。可用瀏覽器或 Inkscape 等向量軟體開啟。" ],
-  [ "indexed", "Indexed PNG, exact palette (×1)", "索引色 PNG（精確色盤，×1）", "PNG with an exact colour table at the real pixel size (×1, up to 256 colours; index 0 is transparent when the image has transparent pixels). Editors that read indexed PNGs, such as Aseprite, keep the palette.", "以實際像素尺寸（×1）輸出、帶有精確色表的 PNG（最多 256 色；圖片有透明像素時，索引 0 為透明）。Aseprite 等支援索引色 PNG 的編輯器會保留這組色盤。" ],
-  [ "palette", "Palette files (GPL, HEX, PAL)", "色盤檔（GPL、HEX、PAL）", "Your colours as .gpl (GIMP, Aseprite, Krita), .hex (one HEX per line) and .pal (JASC) in one ZIP. Fixed palettes keep their order.", "把你的顏色打包成 .gpl（GIMP、Aseprite、Krita）、.hex（每行一個 HEX）與 .pal（JASC）三種格式的 ZIP；固定調色盤會保留原本順序。" ],
-  [ "stitch", "Cross-stitch chart (PDF)", "十字繡圖紙（PDF）", "Printable A4 PDF: colour legend with symbols and stitch counts, a page map, then the chart in 30 × 45 stitch pages with a heavy line every 10 stitches, plus finished sizes for 11, 14 and 18 count fabric. Colours are HEX/RGB, not thread brand numbers. Up to 64 colours.", "可列印的 A4 PDF：含符號與針數的色彩圖例、頁面對照圖，以及每頁 30×45 針的圖紙（每 10 針一條粗線），並列出 11、14、18 格布的成品尺寸。顏色以 HEX／RGB 標示，不對應線材品牌色號。最多 64 色。" ],
-  [ "bead", "Bead chart, 29 × 29 boards (PDF)", "拼豆圖紙，29×29 豆板（PDF）", "Printable A4 PDF: one page per 29 × 29 board with symbols and bead counts per colour, a board map and a total legend. Colours are HEX/RGB, not bead brand numbers. Up to 64 colours.", "可列印的 A4 PDF：每塊 29×29 豆板一頁，含符號與各色顆數，另附豆板對照圖與總圖例。顏色以 HEX／RGB 標示，不對應拼豆品牌色號。最多 64 色。" ],
-  [ "csv", "Colour list (CSV)", "色彩清單（CSV）", "Colour list as CSV: symbol, HEX, RGB, pixel count and share for every colour.", "以 CSV 輸出色彩清單：每種顏色的符號、HEX、RGB、像素數與占比。" ]
+  [ "indexed", "Indexed PNG, exact palette (×1)", "索引色 PNG（精確色盤，×1）", "PNG at the real pixel size (×1) with a colour table of your exact colours: up to 256, or 255 plus one transparent entry when the image has transparent pixels. The transparent entry comes last, so the other colours keep the order of the palette files. Every colour of the image is kept (near-identical shades are not merged). Editors that read indexed PNGs, such as Aseprite, keep the palette.", "以實際像素尺寸（×1）輸出、帶有精確色表的 PNG（最多 256 色；圖片有透明像素時為 255 色加 1 個透明項目）。透明項目放在最後，其餘顏色的順序與色盤檔一致。圖片中的每種顏色都會保留（不會合併相近色）。Aseprite 等支援索引色 PNG 的編輯器會保留這組色盤。" ],
+  [ "palette", "Palette files (GPL, HEX, PAL)", "色盤檔（GPL、HEX、PAL）", "Your colours as .gpl (GIMP, Aseprite, Krita), .hex (one HEX per line) and .pal (JASC) in one ZIP. Fixed palettes keep their order; with an automatic palette, near-identical shades (colour difference ΔE below 3) are merged first.", "把你的顏色打包成 .gpl（GIMP、Aseprite、Krita）、.hex（每行一個 HEX）與 .pal（JASC）三種格式的 ZIP；固定調色盤保留原本順序，自動調色盤會先把幾乎相同的顏色（色差 ΔE 小於 3）合併。" ],
+  [ "stitch", "Cross-stitch chart (PDF)", "十字繡圖紙（PDF）", "Printable A4 PDF: colour legend with symbols and stitch counts, a page map, then the chart in pages of up to 32 × 45 stitches with a heavy line every 10 stitches, plus finished sizes for 11, 14 and 18 count fabric. Colours are HEX/RGB, not thread brand numbers. With an automatic palette, near-identical shades are merged first. Up to 64 colours. The labels follow the site language.", "可列印的 A4 PDF：含符號與針數的色彩圖例、頁面對照圖，以及每頁最多 32×45 針的圖紙（每 10 針一條粗線），並列出 11、14、18 格布的成品尺寸。顏色以 HEX／RGB 標示，不對應線材品牌色號。自動調色盤會先合併幾乎相同的顏色。最多 64 色。PDF 內的文字會跟隨網站語言。" ],
+  [ "bead", "Bead chart, 29 × 29 boards (PDF)", "拼豆圖紙，29×29 豆板（PDF）", "Printable A4 PDF: one page per 29 × 29 board with symbols and bead counts per colour, a board map and a total legend. Colours are HEX/RGB, not bead brand numbers. With an automatic palette, near-identical shades are merged first. Up to 64 colours. The labels follow the site language.", "可列印的 A4 PDF：每塊 29×29 豆板一頁，含符號與各色顆數，另附豆板對照圖與總圖例。顏色以 HEX／RGB 標示，不對應拼豆品牌色號。自動調色盤會先合併幾乎相同的顏色。最多 64 色。PDF 內的文字會跟隨網站語言。" ],
+  [ "csv", "Colour list (CSV)", "色彩清單（CSV）", "Colour list as CSV: symbol, HEX, RGB, pixel count and share for every colour (with an automatic palette, near-identical shades are merged first).", "以 CSV 輸出色彩清單：每種顏色的符號、HEX、RGB、像素數與占比（自動調色盤會先合併幾乎相同的顏色）。" ]
 ]
 
 function planTable(o) {
@@ -125,6 +127,18 @@ function planTable(o) {
     row(t(o, "Dithering", "抖色"), t(o, "None, Bayer", "無、Bayer"), "+ Floyd–Steinberg") +
     row(t(o, "Batch sprite sheet + Aseprite JSON + Godot .tres", "精靈圖批次＋Aseprite JSON＋Godot .tres"), "—", "✔") +
     row(t(o, "Export formats", "匯出格式"), "PNG", t(o, "PNG, SVG, indexed PNG, palette files (GPL/HEX/PAL), cross-stitch and bead chart PDF, colour list CSV", "PNG、SVG、索引色 PNG、色盤檔（GPL/HEX/PAL）、十字繡與拼豆圖紙 PDF、色彩清單 CSV")) + "</table>";
+}
+
+// Sample chart PDFs (real Pro exports of a small flower picture, see tools/make-samples.mjs) with a preview of the chart grid.
+const SAMPLE_KINDS = {
+  stitch: { file: "cross-stitch", link: ["Open the sample cross-stitch chart (PDF)", "開啟十字繡圖紙範例（PDF）"], alt: ["Cross-stitch chart sample: coloured cells with one symbol per colour and a heavy line every 10 stitches", "十字繡圖紙範例：彩色格子，每種顏色一個符號，每 10 針一條粗線"] },
+  bead: { file: "bead", link: ["Open the sample bead chart (PDF)", "開啟拼豆圖紙範例（PDF）"], alt: ["Bead chart sample: a 29 × 29 board with coloured cells, one symbol per colour and a heavy line every 10 beads", "拼豆圖紙範例：一塊 29×29 豆板，彩色格子，每種顏色一個符號，每 10 顆一條粗線"] },
+};
+function sampleBlock(o, kinds) {
+  return '<section class="sample"><h2>' + t(o, "Sample charts", "圖紙範例") + "</h2><p>" +
+    t(o, "Real exports from PixelSnap Pro, made from a small flower picture (29 × 29 px). Each PDF has a colour legend with symbols and counts, followed by the chart with a heavy line every 10 cells.", "以下是 PixelSnap Pro 實際匯出的 PDF，由一張小花圖片（29 × 29 px）製成。每份 PDF 都有含符號與數量的顏色圖例，接著是每 10 格一條粗線的圖紙。") + "</p>" +
+    '<div class="samples">' + kinds.map((k) => { const d = SAMPLE_KINDS[k], pdf = "/samples/" + d.file + "-chart-sample-" + o.lang + ".pdf";
+      return '<figure><a href="' + pdf + '"><img src="/static/sample-' + k + '.png" width="837" height="689" loading="lazy" alt="' + esc(t(o, d.alt[0], d.alt[1])) + '"></a><figcaption><a href="' + pdf + '">' + t(o, d.link[0], d.link[1]) + "</a></figcaption></figure>"; }).join("") + "</div></section>";
 }
 
 const HOME_GUIDES = {
@@ -192,23 +206,35 @@ function app(o) {
     '<div id="frames" class="frames"></div></section></div>');
 }
 
+// Pro pass (one-time, short, no renewal): only rendered when the worker has it switched on (o.pass = { url, days, price }).
+function passCard(o) {
+  const p = o.pass, v = { days: p.days };
+  return '<div class="card price" id="pass"><h2>' + tf(o, "Pro pass · {days} days", "Pro 通行證・{days} 天", v) + '</h2><p class="amt">US$' + esc(p.price) + '<small class="once">' + t(o, "one-time", "一次付清") + "</small></p><ul><li>" +
+    tf(o, "Everything in Pro for {days} days", "{days} 天內可使用 Pro 全部功能", v) + "</li><li>" + t(o, "Pay once: no subscription, no renewal", "付一次就好：不是訂閱，不會續約") + "</li><li>" +
+    tf(o, "Starts the moment you pay and ends {days} days later", "付款當下開始計算，{days} 天後結束", v) + "</li><li>" + t(o, "Made for one pattern or one weekend project", "適合只需要一張圖紙的單次手作或週末專案") + "</li></ul>" +
+    '<a class="btn buy" data-plan="pass" href="' + esc(p.url) + '" rel="noopener">' + tf(o, "Get a {days}-day pass", "購買 {days} 日通行證", v) + "</a></div>";
+}
 function pricing(o) {
   const c = o.checkout || {};
   const btn = (plan, label) => c.provider && c[plan]
     ? (c.provider === "polar" ? '<a class="btn buy" data-plan="' + plan + '" href="' + esc(c[plan]) + '" rel="noopener">' + label + "</a>" : '<button class="btn buy" data-plan="' + plan + '">' + label + "</button>")
     : '<button class="btn" disabled>' + t(o, "Coming soon", "即將開放") + "</button>";
+  const pv = o.pass ? { days: o.pass.days, price: o.pass.price } : {};
   return layout(o, "/pricing", t(o, "Pricing – PixelSnap Pro", "定價｜PixelSnap Pro"),
-    tf(o, "PixelSnap is free for {n} exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 {n} 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。", { n: o.freeDaily }),
-    "<h1>" + t(o, "Pricing", "定價") + '</h1><div class="grid3">' +
-    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + tf(o, "{n} exports a day per browser", "{n} 次匯出／每日每個瀏覽器", { n: o.freeDaily }) + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" +
+    tf(o, "PixelSnap is free for {n} exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 {n} 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。", { n: o.freeDaily }) +
+      (o.pass ? " " + tf(o, "Or a {days}-day Pro pass for US${price}, no subscription.", "也可以買 {days} 日 Pro 通行證 US${price}，不用訂閱。", pv) : ""),
+    "<h1>" + t(o, "Pricing", "定價") + '</h1><div class="grid3' + (o.pass ? " grid4" : "") + '">' +
+    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + tf(o, "{n} exports a day per browser", "{n} 次匯出／每日每個瀏覽器", { n: o.freeDaily }) + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" + (o.pass ? passCard(o) : "") +
     '<div class="card price hot"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li><li>" + t(o, "SVG, indexed PNG, palette files, stitch and bead chart PDF, colour CSV", "SVG、索引色 PNG、色盤檔、十字繡與拼豆圖紙 PDF、色彩 CSV") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
     '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div></div>" +
     (c.provider ? "" : '<p class="notice">' + t(o, "Checkout is not open yet. Everyone can use the free plan in the meantime.", "付款功能即將開放。目前所有人都可以使用免費版功能。") + "</p>") +
+    '<div class="card">' + sampleBlock(o, ["stitch", "bead"]) + "</div>" +
     '<section class="card faq"><h2>' + t(o, "Billing FAQ", "付款常見問題") + "</h2>" +
     "<h3>" + t(o, "How do I get my license key?", "怎麼拿到授權碼？") + "</h3><p>" + t(o, "After paying you land on a PixelSnap confirmation page and Polar e-mails your license key to the address you paid with (usually within a minute; check spam). The key is also in the Polar customer portal under Benefits. Paste it under “Enter Pro license key” in the tool. One key works on your own devices.", "付款後會回到 PixelSnap 的確認頁，並由 Polar 把授權碼寄到你付款時填的信箱（通常一分鐘內，請也看垃圾信件匣）。授權碼也可在 Polar 客戶入口的「權益」找到。在工具的「輸入 Pro 授權碼」貼上即可，同一組可用在你自己的裝置。") + "</p>" +
+    (o.pass ? "<h3>" + t(o, "What is the Pro pass?", "什麼是 Pro 通行證？") + "</h3><p>" + tf(o, "A one-time payment of US${price} that unlocks everything in Pro for {days} days, for example to make a cross-stitch or bead chart. It does not renew and there is nothing to cancel. The clock starts when your payment completes, not when you first paste the key, so buy it when your picture is ready. If you want Pro for longer than a few days, the monthly plan is better value.", "一次付清 US${price}，{days} 天內可使用 Pro 的全部功能，例如製作十字繡或拼豆圖紙。不會自動續約，也沒有需要取消的訂閱。時間從付款完成那一刻開始算，而不是第一次貼上授權碼的時候，所以請等圖片調整好再購買。如果要用超過幾天，月繳方案比較划算。", pv) + "</p>" : "") +
     "<h3>" + t(o, "Lost the key, or want to cancel?", "授權碼不見了，或想取消？") + '</h3><p>' + link(o, "/license", t(o, "See the lost key & cancellation page", "請看找回授權碼與取消訂閱說明")) + ". " + t(o, "After cancelling, Pro keeps working until the end of the paid period.", "取消後，已付費期間結束前仍可使用 Pro。") + "</p>" +
     "<h3>" + t(o, "Who bills me?", "誰向我收款？") + "</h3><p>" + t(o, "Polar (polar.sh) is the merchant of record: it charges your card, issues the receipt, handles sales tax/VAT and hosts the customer portal. PixelSnap never sees your card details.", "由 Polar（polar.sh）擔任代收金流：向你的卡片收款、開立收據、處理營業稅／VAT，並提供客戶入口。PixelSnap 看不到你的卡片資料。") + "</p>" +
-    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + tf(o, "Full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the {terms}.", "首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見{terms}。", { terms: link(o, "/terms", t(o, "Terms", "服務條款")) }) + "</p></section>");
+    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + tf(o, "Full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the {terms}.", "首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見{terms}。", { terms: link(o, "/terms", t(o, "Terms", "服務條款")) }) + (o.pass ? " " + t(o, "Pro pass: full refund within 7 days if the key was never used or does not work as described; a pass that has been used is not refundable.", "Pro 通行證：授權碼從未使用過，或無法依說明運作時，7 天內可申請全額退款；已使用過的通行證不退款。") : "") + "</p></section>");
 }
 
 function success(o) {
@@ -220,8 +246,9 @@ function success(o) {
       "<ol><li>" + t(o, "Copy the key from that e-mail.", "從那封信複製授權碼。") + "</li><li>" + t(o, "Open the tool, expand “Enter Pro license key”, paste it and press Activate.", "回到工具，展開「輸入 Pro 授權碼」，貼上後按「啟用」。") + "</li></ol>" +
       "<p>" + t(o, "No e-mail? Sign in to the customer portal with the e-mail you paid with (you get a one-time sign-in code) and open Benefits to copy the key.", "沒收到信？用付款時的信箱登入客戶入口（會寄一次性登入碼），在「權益」裡就能複製授權碼。") + portalLink + "</p>"
     : '<p id="claimMsg">' + t(o, "Fetching your license key… (the payment notification can take up to a minute)", "正在取得你的授權碼…（付款通知可能需要幾秒到一分鐘）") + '</p><p><code id="claimKey"></code></p>';
+  const passNote = o.passSuccess ? '<p class="notice" id="passNote">' + tf(o, "This is a Pro pass: it started when your payment completed and runs for {days} days. It does not renew, so there is nothing to cancel.", "這是 Pro 通行證：從付款完成那一刻起算，可用 {days} 天。不會自動續約，所以不用取消。", { days: o.passSuccess }) + "</p>" : "";
   return layout(o, "/success", t(o, "Payment complete – PixelSnap", "付款完成｜PixelSnap"), t(o, "Get your PixelSnap Pro license key.", "取得 PixelSnap Pro 授權碼。"),
-    '<section class="card prose"><h1>' + t(o, "Thanks for buying PixelSnap Pro", "感謝購買 PixelSnap Pro") + "</h1>" + body +
+    '<section class="card prose"><h1>' + t(o, "Thanks for buying PixelSnap Pro", "感謝購買 PixelSnap Pro") + "</h1>" + passNote + body +
     '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + '</a> ' + link(o, "/license", t(o, "Lost key / cancel", "找回授權碼／取消訂閱")) + "</p></section>",
     '<meta name="robots" content="noindex">');
 }
@@ -268,6 +295,7 @@ function licenseHelp(o) {
     '<article class="card prose"><h1>' + t(o, "Lost key, new device, or cancel", "找回授權碼、換裝置、取消訂閱") + "</h1>" + portal +
     "<h2>" + t(o, "I lost my license key", "我的授權碼不見了") + "</h2><ol><li>" + t(o, "Search your mailbox for the receipt from the payment provider (sender: Polar, subject mentions PixelSnap). The key is in that e-mail.", "在信箱搜尋金流寄來的收據（寄件者 Polar，主旨含 PixelSnap），授權碼就在信裡。") + "</li><li>" + t(o, "Or open the customer portal above, sign in with the e-mail you paid with (you get a one-time sign-in code) and copy the key from your benefits/orders.", "或開啟上方客戶入口，用付款時的 e-mail 登入（會收到一次性登入碼），在權益／訂單裡複製授權碼。") + "</li><li>" + t(o, "Still stuck? E-mail ", "還是找不到？寫信到 ") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>" + t(o, " from the address you paid with and we will look it up.", "，請用付款時的 e-mail 寄出，我們會幫你查。") + "</li></ol>" +
     "<h2>" + t(o, "Using Pro on another device", "在其他裝置使用 Pro") + "</h2><p>" + t(o, "Paste the same key in the tool on the new device. A key is for one person; if it is used on more than 6 browsers in one day, new browsers are refused until the next day.", "在新裝置的工具裡貼上同一組授權碼即可。一組授權碼限本人使用；同一天在超過 6 個瀏覽器使用時，新的瀏覽器當天會被拒絕。") + "</p>" +
+    (o.pass ? "<h2>" + t(o, "Bought a Pro pass?", "買的是 Pro 通行證？") + "</h2><p>" + tf(o, "There is nothing to cancel: a pass does not renew and simply stops working {days} days after you paid. Your key stays in the customer portal if you want to look it up.", "不需要取消：通行證不會續約，付款後 {days} 天到期就會自動停止。授權碼仍留在客戶入口，需要時可以查詢。", { days: o.pass.days }) + "</p>" : "") +
     "<h2>" + t(o, "Cancel the subscription", "取消訂閱") + "</h2><p>" + t(o, "Open the customer portal, choose the PixelSnap Pro subscription and cancel. Pro keeps working until the end of the period you already paid for; nothing else is charged.", "開啟客戶入口，選擇 PixelSnap Pro 訂閱並取消。已付費期間結束前 Pro 仍可使用，之後不會再扣款。") + "</p></article>");
 }
 
@@ -292,6 +320,7 @@ function terms(o) {
     "<li><b>" + t(o, "Pro license", "Pro 授權") + "</b>: " + t(o, "a key is for the purchaser only, on their own devices. Do not share or resell it. We may disable keys that are abused.", "授權碼限購買者本人在自己的裝置使用，不得分享或轉售。發現濫用時我們得停用。") + "</li>" +
     "<li><b>" + t(o, "Subscriptions and cancellation", "訂閱與取消") + "</b>: " + t(o, "subscriptions renew automatically each period. Cancel any time in the payment provider's customer portal (see ", "訂閱依週期自動續訂，可隨時在金流的客戶入口取消（見") + '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a>" + t(o, "); Pro then ends at the end of the paid period.", "），已付期間結束時停止。") + "</li>" +
     "<li><b>" + t(o, "Refunds", "退款") + "</b>: " + t(o, "full refund on request within 7 days of your first purchase (e-mail us from the address you paid with). For yearly plans the same applies to each renewal: you can get a full refund within 7 days of the renewal charge. The key stops working after a refund.", "首次購買後 7 天內可申請全額退款（請用付款時的 e-mail 寫信給我們）。年繳方案在每次續訂扣款後 7 天內同樣可申請全額退款。退款後授權碼即失效。") + "</li>" +
+    (o.pass ? "<li><b>" + t(o, "Pro pass", "Pro 通行證") + "</b>: " + tf(o, "a one-time payment that gives Pro for {days} days from the moment your payment completes. It does not renew. Refunds: within 7 days of purchase if the key was never used or does not work as described; a pass that has been used is not refundable.", "一次付清，從付款完成那一刻起提供 {days} 天的 Pro。不會自動續約。退款：購買後 7 天內，若授權碼從未使用過或無法依說明運作，可申請退款；已使用過的通行證不退款。", { days: o.pass.days }) + "</li>" : "") +
     "<li><b>" + t(o, "Payments", "付款") + "</b>: " + t(o, "Polar (polar.sh) is the merchant of record for PixelSnap Pro: it charges you, issues the receipt and handles sales tax/VAT. PixelSnap never sees your card details.", "PixelSnap Pro 的付款由 Polar（polar.sh）擔任代收金流（merchant of record）：由 Polar 向你收款、開立收據並處理營業稅／VAT。PixelSnap 看不到你的卡片資料。") + "</li>" +
     "<li><b>" + t(o, "Purchases on itch.io", "在 itch.io 的購買") + "</b>: " + t(o, "products bought on itch.io (for example the Pixel Starter Kit) are processed by itch.io. To request a refund, e-mail us from the same address you used for the purchase.", "在 itch.io 購買的商品（例如 Pixel Starter Kit）由 itch.io 處理付款。要申請退款，請用購買時的同一個 e-mail 寫信給我們。") + "</li>" +
     "<li><b>" + t(o, "Disclaimer", "免責") + "</b>: " + t(o, "the service is provided “as is”. To the extent permitted by law we are not liable for indirect damages, and our total liability is limited to what you paid in the last 12 months.", "本服務依「現狀」提供。在法律允許範圍內，我們對間接損失不負責任，賠償上限為你過去 12 個月實際支付的金額。") + "</li>" +
@@ -320,7 +349,8 @@ export function needsPro(preset) {
   if (!preset) return false;
   const q = new URLSearchParams(preset);
   const pal = q.get("palette");
-  return (pal && !FREE_PALETTE_IDS.includes(pal)) || Number(q.get("width")) > 64 || Number(q.get("scale")) > 4 || q.get("dither") === "floyd";
+  const fmt = q.get("format");
+  return (pal && !FREE_PALETTE_IDS.includes(pal)) || Number(q.get("width")) > 64 || Number(q.get("scale")) > 4 || q.get("dither") === "floyd" || (!!fmt && fmt !== "png");
 }
 function guidePage(o, slug) {
   const entry = GUIDES[slug], g = entry && entry[o.lang];
@@ -333,7 +363,9 @@ function guidePage(o, slug) {
   return layout(o, path, g.t, g.d,
     '<article class="card prose guide"><nav class="crumbs" aria-label="breadcrumb"><a href="' + href(o, "/") + '">PixelSnap</a> › <a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a></nav>" +
     "<h1>" + esc(g.h) + '</h1><p class="lead">' + g.lead + '</p><p><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a></p>" +
+    (o.pass && CRAFT_SLUGS.includes(slug) ? '<aside class="card ctabox passbox"><p>' + tf(o, "Need a printable chart for just one pattern? A {days}-day Pro pass is US${price}, paid once. No subscription, no renewal.", "只需要一張可列印的圖紙？{days} 日 Pro 通行證 US${price}，付一次就好，不是訂閱，也不會續約。", { days: o.pass.days, price: o.pass.price }) + ' <a href="' + href(o, "/pricing") + '#pass">' + t(o, "See the Pro pass", "查看通行證") + "</a></p></aside>" : "") +
     body +
+    (CRAFT_SAMPLES[slug] ? sampleBlock(o, [CRAFT_SAMPLES[slug]]) : "") +
     '<h2>' + t(o, "FAQ", "常見問題") + "</h2>" + g.faq.map((f) => "<h3>" + esc(f[0]) + "</h3><p>" + f[1] + "</p>").join("") +
     (rel.length ? "<h2>" + t(o, "Related guides", "相關教學") + '</h2><ul class="rel">' + rel.map((s) => { const r = relLink(s); return '<li><a href="' + href(o, "/" + s) + '">' + esc(r[0]) + "</a><br><small>" + esc(r[1]) + "</small></li>"; }).join("") + "</ul>" : "") +
     (KIT_SLUGS.includes(slug) ? kitPromo(o) : "") + '<p class="ctabox"><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a> <small>" + (needsPro(g.preset) ? t(o, "Preview free · export needs Pro", "預覽免費・匯出需要 Pro") : t(o, "Free in your browser. Nothing is uploaded.", "瀏覽器內免費使用，圖片不會上傳。")) + "</small></p></article>",

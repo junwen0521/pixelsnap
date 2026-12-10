@@ -110,7 +110,7 @@ export default {
    "photo-to-pixel-art-minecraft"
   ],
   "cta": "Criar um gráfico de pontos",
-  "preset": "width=56&palette=auto8&dither=none&scale=4"
+  "preset": "width=56&palette=auto8&dither=none&scale=4&format=stitch"
  },
  "photo-to-pixel-art-minecraft": {
   "t": "Foto para pixel art de Minecraft: largura, cores e construção",
@@ -137,7 +137,7 @@ export default {
    "<h2>Passo 4: dithering e detalhes</h2>",
    "<p>Na primeira construção, deixe o dithering desligado. Blocos alternados podem imitar tons extras de longe, mas multiplicam as trocas de bloco, e cada troca custa tempo. Imagens simples com áreas sólidas são construídas mais rápido e muitas vezes ficam melhores.</p>",
    "<h2>Passo 5: construa a partir da exportação</h2>",
-   "<p>Exporte com <b>ampliação ×1</b> se quiser um pixel de imagem por bloco, ou ×4 para uma planta imprimível. Construa em seções de 16 × 16 blocos, uma fileira ou uma cor por vez, de baixo para cima, e marque a cada décima fileira com tochas ou com outro bloco enquanto trabalha. O PixelSnap não desenha grade nem conta blocos por cor; um editor de imagens com grade sobreposta e histograma faz isso.</p>"
+   "<p>Exporte com <b>ampliação ×1</b> se quiser um pixel de imagem por bloco, ou ×4 para uma planta imprimível. Construa em seções de 16 × 16 blocos, uma fileira ou uma cor por vez, de baixo para cima, e marque a cada décima fileira com tochas ou com outro bloco enquanto trabalha. Com o Pro, a lista de cores (CSV) mostra o número de blocos por cor e o molde de miçangas (PDF) traz uma planta quadriculada com um símbolo por cor e uma linha grossa a cada 10 blocos, dividida em quadrados de 29 × 29. Ambos identificam as cores pelo valor HEX, não por bloco do Minecraft, então a escolha do bloco continua sendo sua. A versão gratuita entrega apenas a imagem.</p>"
   ],
   "faq": [
    [
@@ -150,7 +150,7 @@ export default {
    ],
    [
     "Quantos blocos vou precisar?",
-    "Largura × altura, divididos entre as suas cores. Conte as cores do resultado com um histograma em um editor de imagens."
+    "Largura × altura, divididos entre as suas cores. Com o Pro, a lista de cores (CSV) mostra o número exato de blocos por cor; a versão gratuita não conta, mas o histograma de um editor de imagens conta."
    ],
    [
     "A imagem é enviada para algum lugar?",
@@ -214,7 +214,7 @@ export default {
    "image-to-pixel-art"
   ],
   "cta": "Criar um molde de miçangas",
-  "preset": "width=29&palette=auto8&dither=none&scale=4"
+  "preset": "width=29&palette=auto8&dither=none&scale=4&format=bead"
  },
  "image-to-8-bit": {
   "t": "Imagem em 8 bits: transforme uma foto em visual de console retrô",

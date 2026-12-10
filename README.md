@@ -29,13 +29,21 @@ The format picker (`#format` in the tool) sends `format` to `/api/export`. `png`
 | Format | File | Notes |
 |---|---|---|
 | SVG | `pixelsnap.svg` | one `<path>` per colour made of 1×1-cell runs, `shape-rendering="crispEdges"`, viewBox = pixel size, width/height = pixel size × the chosen upscale; transparent pixels are left out |
-| Indexed PNG | `pixelsnap_indexed.png` | colour type 3, 8 bit, real pixel size (×1, the upscale is ignored), exact colour table (≤ 256 colours). Index 0 is transparent (tRNS) only when the image has transparent pixels. Not tested inside Aseprite itself, only with Pillow and a byte-level parser |
-| Palette files | `pixelsnap_palette.zip` | `.gpl` (GIMP/Aseprite/Krita), `.hex` (one HEX per line), `.pal` (JASC-PAL 0100, CRLF). A fixed palette (PICO-8, Game Boy, NES, Endesga 32, CGA, custom) lists all its colours in the original order; an automatic palette lists the colours in use |
-| Cross-stitch chart | `pixelsnap_cross-stitch_chart.pdf` | A4 PDF 1.4 written by hand (standard Helvetica, no embedded fonts): summary + legend (symbol, HEX, RGB, stitch count) + finished size for 11/14/18 ct, page map when there is more than one page, then the chart in 30×45-stitch pages with a heavy line every 10 stitches |
-| Bead chart | `pixelsnap_bead_chart.pdf` | same, one page per 29×29 board with bead counts for that board, total legend and a board map (row-column) |
-| Colour list | `pixelsnap_colours.csv` | symbol, hex, r, g, b, count, percent, plus a total row |
+| Indexed PNG | `pixelsnap_indexed.png` | colour type 3, 8 bit, real pixel size (×1, the upscale is ignored), a colour table of every colour in the image (≤ 256 colours, ≤ 255 plus the transparent entry when the image has transparent pixels). The transparent entry (tRNS) is the **last** palette entry, so index n matches line n of the .gpl / .hex / .pal files (for a fixed palette; an automatic palette is merged in the palette files, see below, but not in the indexed PNG). Not tested inside Aseprite itself, only with Pillow and a byte-level parser |
+| Palette files | `pixelsnap_palette.zip` | `.gpl` (GIMP/Aseprite/Krita), `.hex` (one HEX per line), `.pal` (JASC-PAL 0100, CRLF). A fixed palette (PICO-8, Game Boy, NES, Endesga 32, CGA, custom) lists all its colours in the original order; an automatic palette lists the colours in use after merging near-identical shades. ZIP entries carry the real DOS date and time |
+| Cross-stitch chart | `pixelsnap_cross-stitch_chart.pdf` | A4 PDF 1.4 written by hand: summary + legend (symbol, HEX, RGB, stitch count; two columns above 24 colours so the legend and the note always fit on page 1) + finished size for 11/14/18 ct (decimal comma in es/pt/de), page map when there is more than one page, then the chart in pages of at most 32×45 stitches (the axis is split into equal parts, so there are no sliver pages: 64 wide = 2 pages of 32) with a heavy line every 10 stitches |
+| Bead chart | `pixelsnap_bead_chart.pdf` | same, one page per 29×29 board with bead counts for that board, total legend and a board map (row-column). The tool suggests a width that fills whole boards when yours leaves a small partial board |
+| Colour list | `pixelsnap_colours.csv` | symbol, hex, r, g, b, count, percent, plus a total row (UTF-8 with BOM so spreadsheets read the symbols) |
 
-Limits, stated honestly: charts support at most 64 colours (the symbol set), the indexed PNG and palette files at most 256; the non-PNG formats export one image at a time (not the sprite-sheet batch); PDF labels are English, Spanish, Portuguese or German (the PDF uses a Latin-1 standard font, so Japanese and Chinese visitors get English labels); transparent pixels are left blank in charts; colours are HEX/RGB only - **there is no DMC/Anchor thread matching and no Perler/Hama bead matching**; .ase/.aco/.aseprite files are not written. Symbols are assigned by descending colour count (ties by HEX), so the same image always gives the same chart.
+**PDF text.** Latin labels (en, es, pt, de) use the standard Helvetica fonts. Japanese and Traditional Chinese labels are drawn from vector glyph outlines of Noto Sans CJK (SIL OFL 1.1), only the glyphs those labels need (`src/static/cjk-ja.json.txt`, `cjk-zh.json.txt`, built by `tools/build-cjk.py`; the browser fetches the file when a ja/zh chart is exported, and falls back to English labels if it cannot). The outlines are Form XObjects, so no font is embedded; the CJK text is therefore **not selectable or searchable** in a PDF viewer (the Info title is real text). Symbols come from a 64-character set without look-alikes (no I/O/Q, no B/S/Z next to 8/5/2, no b/d/p/q, no mirrored pairs).
+
+**Near-identical colours.** With an automatic palette, colours closer than CIE76 ΔE 3 are merged (the most frequent colour of a group wins) for the charts, CSV and palette files; the format preview shows the merged colour count and the export uses the same merged image. Fixed palettes, SVG and the indexed PNG are never merged.
+
+**Samples.** `/samples/cross-stitch-chart-sample-<lang>.pdf` and `/samples/bead-chart-sample-<lang>.pdf` (en, zh, ja, es, pt, de) are real exports of a 29×29 flower picture drawn in code (`tools/make-samples.mjs`, original artwork), embedded in `src/samples.js`; `/static/sample-{stitch,bead}.png` are crops of the chart grid. They appear on the pricing page and the two craft guides in every language; `tests/samples.test.mjs` fails when the stored PDFs no longer match the app code (regenerate with `node tools/make-samples.mjs`). Guide CTAs deep-link `/app?…&format=stitch|bead` (also `svg|indexed|palette|gpl|csv`).
+
+**Paywall copy.** When /api/export refuses only the format, the tool says what is paid ("PNG is free. The cross-stitch chart … is Pro.") with a link to the localized pricing page; refusals for other reasons keep the "change the settings" advice.
+
+Limits, stated honestly: charts support at most 64 colours (the symbol set), the indexed PNG and palette files at most 256; the non-PNG formats export one image at a time (not the sprite-sheet batch); transparent pixels are left blank in charts; colours are HEX/RGB only - **there is no DMC/Anchor thread matching and no Perler/Hama bead matching, and no Minecraft block matching**; .ase/.aco/.aseprite files are not written; there is no black-and-white "symbols only" print mode yet. Symbols are assigned by descending colour count (ties by HEX), so the same image always gives the same chart. Idea, not built: a one-time pass for people who only need one chart.
 
 ## Payments — IMPORTANT
 
@@ -54,6 +62,16 @@ With no provider configured the pricing buttons show "Coming soon" and `/api/che
    - `POLAR_PORTAL_URL` = `https://polar.sh/<org-slug>/portal` (lost key + cancel page links here)
    - `POLAR_API_BASE` = `https://sandbox-api.polar.sh` only for sandbox tests
 No webhook is needed: keys are validated against `/v1/customer-portal/license-keys/validate` and cached 6 h in D1 (3-day grace if Polar is down).
+
+### Pro pass (one-time, expires, no renewal) — off until configured
+
+A short one-time purchase for people who need one thing (a cross-stitch or bead chart): **3 days of Pro for US$3**, paid once, no subscription. It is a second Polar product with its **own** License Keys benefit that expires N days after purchase (Polar: "Expires" on a one-time product counts from the payment; subscription keys ignore it). Nothing about it is shown or sold until all of these are set (Worker vars/secrets):
+- `PASS_ENABLED=1`
+- `POLAR_CHECKOUT_URL_PASS` checkout link of the pass product (success URL `https://pixelsnap.wuyoung877.workers.dev/success?pass=1`)
+- `POLAR_PASS_BENEFIT_ID` id of the pass product's License Keys benefit (also lets the worker recognise pass keys)
+- optional `PASS_DAYS` (default 3, clamped to 2..14; must equal the benefit's expiry) and `PASS_PRICE_USD` (display only, default `3`)
+
+How it works: the key is validated like every Polar key; a key of the pass benefit must carry an `expires_at` no more than 31 days away or it is refused (a mis-set benefit can never become a lifetime key); `expires_at` is re-checked on our side even while Polar's answer is cached; pass answers are cached 1 h instead of 6 h so a refund bites quickly; `/api/status` and `/api/license/activate` return `kind: "pass"`, and the tool shows "Pro pass (ends …)". With `PASS_ENABLED=1`, one-time orders arriving through the legacy Lemon Squeezy / Stripe webhooks become a `PASS_DAYS` pass (licenses.plan = `pass`) instead of a lifetime key. No Polar webhook and no schema change are needed. Tests: `node tests/pass.test.mjs` (unit, webhook, expiry, 6 locales) and `npm run test:pass-ui` (headless Chrome).
 
 ### Lemon Squeezy / Stripe (legacy, still supported)
 `LEMONSQUEEZY_CHECKOUT_URL_MONTHLY|YEARLY`, `LEMONSQUEEZY_WEBHOOK_SECRET` (webhook `/api/webhooks/lemonsqueezy`), or

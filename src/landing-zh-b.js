@@ -54,7 +54,7 @@ export default {
    "pixel-art-dithering"
   ],
   "cta": "製作十字繡圖案",
-  "preset": "width=56&palette=auto8&dither=none&scale=4"
+  "preset": "width=56&palette=auto8&dither=none&scale=4&format=stitch"
  },
  "photo-to-perler-bead-pattern": {
   "t": "照片轉拼豆圖案：底板尺寸與顏色數怎麼選｜PixelSnap",
@@ -108,7 +108,7 @@ export default {
    "png-to-pixel-art-32x32"
   ],
   "cta": "製作拼豆圖案",
-  "preset": "width=29&palette=auto8&dither=none&scale=4"
+  "preset": "width=29&palette=auto8&dither=none&scale=4&format=bead"
  },
  "photo-to-pixel-art-minecraft": {
   "t": "照片轉 Minecraft 像素圖：寬度、顏色與建造計畫｜PixelSnap",
@@ -135,7 +135,7 @@ export default {
    "<h2>步驟四：抖色與細節</h2>",
    "<p>第一次建造請先關掉抖色。交錯排列的方塊在遠處可以模擬更多色階，但會讓換方塊的次數倍增，每一次換方塊都是時間。顏色成塊的簡單圖建得快，也常常更好看。</p>",
    "<h2>步驟五：照匯出的圖建造</h2>",
-   "<p>如果想一個圖片像素對應一個方塊，把「匯出放大」設成 ×1；要列印成施工圖就用 ×4。建議以 16 × 16 為一區，一次建一列或一種顏色，從下往上蓋，並每 10 列用火把或不同方塊做記號。PixelSnap 不會畫格線或統計每種顏色的方塊數；有格線和色彩統計的修圖軟體可以做到。</p>"
+   "<p>如果想一個圖片像素對應一個方塊，把「匯出放大」設成 ×1；要列印成施工圖就用 ×4。建議以 16 × 16 為一區，一次建一列或一種顏色，從下往上蓋，並每 10 列用火把或不同方塊做記號。有 Pro 的話，「色彩清單（CSV）」會列出每種顏色的方塊數，「拼豆圖紙（PDF）」則提供有格線的施工圖：每種顏色一個符號，每 10 格一條粗線，並以 29 × 29 為一區。兩者都以 HEX 色碼標示顏色，而不是 Minecraft 方塊名稱，所以選哪種方塊仍由你決定。免費版只提供圖片本身。</p>"
   ],
   "faq": [
    [
@@ -148,7 +148,7 @@ export default {
    ],
    [
     "我需要多少方塊？",
-    "寬乘以高，再依顏色分配。可以用修圖軟體的色彩統計數出每種顏色的數量。"
+    "寬乘以高，再依顏色分配。有 Pro 的話，色彩清單（CSV）會列出每種顏色的確切方塊數；免費版不會統計，但修圖軟體的色彩統計可以。"
    ],
    [
     "圖片會上傳嗎？",

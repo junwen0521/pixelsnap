@@ -171,7 +171,7 @@ export default {
     "pixel-art-dithering"
    ],
    "cta": "Make a stitch pattern",
-   "preset": "width=56&palette=auto8&dither=none&scale=4"
+   "preset": "width=56&palette=auto8&dither=none&scale=4&format=stitch"
   }
  },
  "photo-to-perler-bead-pattern": {
@@ -227,7 +227,7 @@ export default {
     "png-to-pixel-art-32x32"
    ],
    "cta": "Make a bead pattern",
-   "preset": "width=29&palette=auto8&dither=none&scale=4"
+   "preset": "width=29&palette=auto8&dither=none&scale=4&format=bead"
   }
  },
  "photo-to-pixel-art-minecraft": {
@@ -256,7 +256,7 @@ export default {
     "<h2>Step 4: dithering and detail</h2>",
     "<p>Leave dithering off for a first build. Alternating blocks can imitate extra shades from a distance, but they multiply the number of block swaps, and every swap costs time. Simple pictures with solid areas are faster to build and often look better.</p>",
     "<h2>Step 5: build from the export</h2>",
-    "<p>Export with <b>upscale ×1</b> if you want one image pixel per block, or ×4 for a printable plan. Build in sections of 16 × 16 blocks, one row or colour at a time, from the bottom, and mark every tenth row with torches or a different block while you work. PixelSnap does not draw a grid or count blocks per colour; an image editor with a grid overlay and a histogram does.</p>"
+    "<p>Export with <b>upscale ×1</b> if you want one image pixel per block, or ×4 for a printable plan. Build in sections of 16 × 16 blocks, one row or colour at a time, from the bottom, and mark every tenth row with torches or a different block while you work. With Pro, the Colour list (CSV) gives the number of blocks per colour, and the bead chart (PDF) gives a gridded plan with a symbol for every colour and a heavy line every 10 blocks, divided into 29 × 29 squares. Both name colours by HEX value, not by Minecraft block, so the choice of block stays yours. The free tool only gives you the picture.</p>"
    ],
    "faq": [
     [
@@ -269,7 +269,7 @@ export default {
     ],
     [
      "How many blocks will I need?",
-     "Width × height, split across your colours. Count the colours in the result with a histogram in an image editor."
+     "Width × height, split across your colours. With Pro, the Colour list (CSV) shows the exact number of blocks per colour; the free tool does not count them, but the histogram of an image editor does."
     ],
     [
      "Does the image upload anywhere?",
