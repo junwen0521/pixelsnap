@@ -2,7 +2,7 @@
 import APP_JS from "./static/app.js.txt";
 import STYLE_CSS from "./static/style.css.txt";
 import OG_PNG_B64 from "./static/og.png.b64.txt";
-import { renderPage, SITEMAP_ENTRIES, localPath, lastmod, INDEXNOW_KEY } from "./pages.js";
+import { renderPage, SITEMAP_ENTRIES, localPath, lastmod, INDEXNOW_KEY, HEAD_JS } from "./pages.js";
 import { BY, TABLE_LANGS, splitLocale, clientScript } from "./i18n.js";
 
 const FREE_DAILY_EXPORTS = 5;      // per browser/device per UTC day
@@ -136,7 +136,8 @@ async function remainingFor(env, subs) {
 }
 
 const PRO_LIMITS = { maxWidth: 256, maxScale: 16 };
-const FREE_LIMITS = { maxWidth: 64, maxScale: 4 };
+// The free width limit applies to the OUTPUT WIDTH only (that is what every page says). maxHeight is a hard safety cap: a 1:8 portrait at 64 px wide still passes.
+const FREE_LIMITS = { maxWidth: 64, maxScale: 4, maxHeight: 512 };
 const FREE_PALETTES = ["auto8", "pico8", "gameboy"];
 const sharedErr = () => json({ error: "license_shared", message: "This license key was used on too many browsers today." }, 403);
 
@@ -151,7 +152,7 @@ async function apiStatus(req, env) {
 
 async function apiExport(req, env) {
   let body; try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
-  const width = Number(body.width) || 0, scale = Number(body.scale) || 1, kind = String(body.kind || "single");
+  const width = Number(body.width) || 0, height = Number(body.height) || 0, scale = Number(body.scale) || 1, kind = String(body.kind || "single");
   const palette = String(body.palette || "auto8"), dither = String(body.dither || "none");
   const frames = Math.max(1, Math.min(256, Number(body.frames) || 1));
   const lic = await getLicense(env, req.headers.get("x-license"), validDevice(req));
@@ -159,12 +160,22 @@ async function apiExport(req, env) {
   if (lic) return json({ ok: true, plan: "pro", remaining: null });
   const pro = [];
   if (width > FREE_LIMITS.maxWidth) pro.push("width");
+  if (height > FREE_LIMITS.maxHeight) pro.push("height");
   if (scale > FREE_LIMITS.maxScale) pro.push("scale");
   if (kind !== "single" || frames > 1) pro.push("spritesheet");
   if (!FREE_PALETTES.includes(palette)) pro.push("palette");
   if (dither === "floyd") pro.push("dither");
   // AI grid fix is free up to 64 px output (free competitors offer it; it is the hook, not the paywall)
-  if (pro.length) return json({ error: "pro_required", features: pro }, 402);
+  if (pro.length) {
+    const why = [];
+    if (pro.includes("width")) why.push("free exports are limited to " + FREE_LIMITS.maxWidth + " px wide (this one is " + width + " px wide)");
+    if (pro.includes("height")) why.push("free exports are limited to " + FREE_LIMITS.maxHeight + " px tall (this one is " + height + " px tall)");
+    if (pro.includes("scale")) why.push("free upscale goes up to x" + FREE_LIMITS.maxScale);
+    if (pro.includes("spritesheet")) why.push("sprite sheet batches are Pro");
+    if (pro.includes("palette")) why.push("this palette is Pro");
+    if (pro.includes("dither")) why.push("Floyd-Steinberg dithering is Pro");
+    return json({ error: "pro_required", features: pro, message: "Pro needed: " + why.join("; ") + "." }, 402);
+  }
   const subs = await subjectsFor(req, env);
   const limitErr = () => json({ error: "daily_limit", remaining: 0, limit: FREE_DAILY_EXPORTS, resetAt: nextResetIso() }, 429);
   if ((await remainingFor(env, subs)) <= 0) return limitErr();
@@ -281,17 +292,27 @@ async function webhookStripe(req, env) {
   return json({ ok: true });
 }
 
-const SECURITY_HEADERS = {
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "strict-origin-when-cross-origin",
-  "x-frame-options": "DENY",
-  "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-};
+// The inline language-redirect script in <head> is allowed by its SHA-256 hash (computed once per isolate); everything else stays script-src 'self'.
+let securityHeadersPromise;
+function securityHeaders() {
+  securityHeadersPromise = securityHeadersPromise || crypto.subtle.digest("SHA-256", new TextEncoder().encode(HEAD_JS)).then((buf) => {
+    let bin = ""; for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+    return {
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "x-frame-options": "DENY",
+      "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-" + btoa(bin) + "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    };
+  });
+  return securityHeadersPromise;
+}
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname.replace(/\/+$/, "") || "/";
+    // /ja/ -> /ja: one canonical URL per page (the root stays "/")
+    if (url.pathname !== "/" && url.pathname.endsWith("/") && !url.pathname.startsWith("/api/") && (req.method === "GET" || req.method === "HEAD")) return Response.redirect(url.origin + p + url.search, 301);
     const origin = env.SITE_URL || url.origin;
     try {
       if (p.startsWith("/api/")) {
@@ -326,8 +347,8 @@ export default {
       const { lang, page } = splitLocale(p);
       const opts = { origin, lang, checkout: checkoutConfig(env), manage: manageInfo(env), contact: contactOf(env), freeDaily: FREE_DAILY_EXPORTS };
       const html = renderPage(page, opts);
-      if (!html) return new Response(renderPage("/404", opts), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
-      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120", ...SECURITY_HEADERS } });
+      if (!html) return new Response(renderPage("/404", opts), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...(await securityHeaders()) } });
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120", ...(await securityHeaders()) } });
     } catch (e) {
       return json({ error: "server_error" }, 500);
     }

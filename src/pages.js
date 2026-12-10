@@ -1,6 +1,9 @@
 // PixelSnap page templates (English + 繁體中文). (c) 2026 張俊文, MIT License.
 import { GUIDES, GROUPS, PALETTES, EXTRA_PALETTES, STATIC_GUIDES } from "./landing.js";
 import { LOCALES, BY, ALL, localPath, tl } from "./i18n.js";
+// Language redirect, inline in <head> so there is no flash of the wrong language (allowed by a SHA-256 hash in the CSP, see worker.js).
+// Saved choice (ps_lang) wins; otherwise a first visit on an English page follows the browser language (zh only for zh-TW/HK/MO/Hant, never Simplified).
+export const HEAD_JS = "(function(){try{var h=document.documentElement,cur=h.getAttribute(\"data-cur\")||\"en\",av=(h.getAttribute(\"data-avail\")||\"\").split(\",\"),P={en:\"\",zh:\"/zh-tw\",ja:\"/ja\",es:\"/es\",pt:\"/pt-br\",de:\"/de\"},s=null;try{s=localStorage.getItem(\"ps_lang\")}catch(e){}var want=null;if(s&&P.hasOwnProperty(s))want=s;else if(cur===\"en\"){var n=((navigator.languages&&navigator.languages[0])||navigator.language||\"\").toLowerCase(),k=n.slice(0,2);if(k===\"zh\")want=/^zh-(tw|hk|mo|hant)/.test(n)?\"zh\":null;else if(P.hasOwnProperty(k))want=k}if(!want||want===cur||av.indexOf(want)<0)return;var p=location.pathname,pre=P[cur];if(pre&&(p===pre||p.indexOf(pre+\"/\")===0))p=p.slice(pre.length)||\"/\";p=p.replace(/\\/+$/,\"\")||\"/\";location.replace(P[want]+(p===\"/\"&&P[want]?\"\":p)+location.search+location.hash)}catch(e){}})();";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // English lives at the root (main market, x-default); every other language under its own prefix (see i18n.js).
@@ -8,7 +11,7 @@ const STATIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-she
 export const PUBLIC_PATHS = STATIC_PATHS.concat(Object.keys(GUIDES).map((s) => "/" + s));
 // Languages a public path exists in: the tool, pricing and the guide hub in every language, the legal/help pages in en + zh,
 // programmatic guides only where written.
-const STATIC_LANGS = { "/": ALL, "/app": ALL, "/pricing": ALL, "/guides": ALL };
+const STATIC_LANGS = { "/": ALL, "/app": ALL, "/pricing": ALL, "/guides": ALL, "/success": ALL };
 export const langsOf = (path) => { const g = GUIDES[path.slice(1)]; return g ? ALL.filter((l) => g[l]) : STATIC_LANGS[path] || ["en", "zh"]; };
 export const SITEMAP_ENTRIES = PUBLIC_PATHS.map((path) => ({ path, langs: langsOf(path) }));
 const GSC_TOKEN = "rSvFirmnCI31pwbzkm7TOcCO8fF5hyZ_wvf08cu8p4w"; // Google Search Console HTML-tag verification (public by design)
@@ -54,7 +57,7 @@ function layout(o, path, title, desc, body, extraHead) {
   const have = langsOf(path);
   const alts = !noindex && have.length > 1
     ? have.map((l) => '<link rel="alternate" hreflang="' + BY[l].hreflang + '" href="' + esc(o.origin + localPath(l, path)) + '">').join("") + '<link rel="alternate" hreflang="x-default" href="' + esc(o.origin + localPath("en", path)) + '">' : "";
-  return '<!doctype html><html lang="' + L.html + '"><head><meta charset="utf-8">' +
+  return '<!doctype html><html lang="' + L.html + '" data-cur="' + o.lang + '" data-avail="' + have.join(",") + '"><head><meta charset="utf-8"><script>' + HEAD_JS + '<\/script>' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<title>" + esc(title) + "</title>" +
     '<meta name="description" content="' + esc(desc) + '">' +
@@ -87,7 +90,7 @@ function layout(o, path, title, desc, body, extraHead) {
     '<a href="https://godot-pixel-starter.wuyoung877.workers.dev/" rel="noopener">' + t(o, "More from us: Pixel Starter Kit for Godot", "我們的其他作品：Godot 像素起手套件") + "</a></p>" +
     "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
     " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
-    (BY[o.lang].code !== "en" && BY[o.lang].code !== "zh" && (path === "/app") ? '<script src="/static/i18n-' + o.lang + '.js"><\/script>' : "") +
+    (BY[o.lang].code !== "en" && BY[o.lang].code !== "zh" && (path === "/app" || path === "/success") ? '<script src="/static/i18n-' + o.lang + '.js"><\/script>' : "") +
     '<script src="/static/app.js" defer><\/script></body></html>';
 }
 
@@ -97,7 +100,8 @@ const ldApp = (o) => '<script type="application/ld+json">' + JSON.stringify({
   offers: [{ "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" }, { "@type": "Offer", price: "4", priceCurrency: "USD", name: "Pro (monthly)" }, { "@type": "Offer", price: "29", priceCurrency: "USD", name: "Pro (yearly)" }],
 }) + "<\/script>";
 
-const resetNote = (o) => t(o, "resets 00:00 UTC (08:00 Taiwan time)", "每天 00:00 UTC（台灣時間早上 8:00）重置");
+// The visitor's own time zone is filled in by app.js (.reset-utc); without JS the UTC time stays.
+const resetNote = (o) => '<span class="reset-utc" data-tpl="' + esc(t(o, "resets daily at {time} (your local time)", "每天 {time}（你的當地時間）重置")) + '">' + t(o, "resets daily at 00:00 UTC", "每天 00:00 UTC 重置") + "</span>";
 
 function planTable(o) {
   const row = (a, b, c) => "<tr><td>" + a + "</td><td>" + b + "</td><td>" + c + "</td></tr>";
@@ -114,7 +118,7 @@ function planTable(o) {
 const HOME_GUIDES = {
   en: ["image-to-pixel-art", "pixel-art-converter-for-sprites", "image-to-8-bit", "photo-to-cross-stitch-pixel-pattern", "photo-to-pixel-art-minecraft", "midjourney-pixel-art-fix", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"],
   zh: ["image-to-pixel-art", "png-to-pixel-art-32x32", "photo-to-cross-stitch-pixel-pattern", "photo-to-pixel-art-minecraft", "image-to-8-bit", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"],
-  _: ["image-to-pixel-art", "photo-to-cross-stitch-pixel-pattern", "photo-to-pixel-art-minecraft", "image-to-8-bit"],
+  _: ["image-to-pixel-art", "photo-to-cross-stitch-pixel-pattern", "photo-to-perler-bead-pattern", "photo-to-pixel-art-minecraft", "image-to-8-bit"],
 };
 const homeGuides = (o) => (HOME_GUIDES[o.lang] || HOME_GUIDES._).filter((s) => GUIDES[s] && GUIDES[s][o.lang]);
 
@@ -153,7 +157,7 @@ function app(o) {
     '<p class="hint" id="gridinfo"></p>' +
     '<label id="widthWrap"><span>' + t(o, "Pixel width", "像素寬度") + ' <b id="wv">48</b> px</span><input type="range" id="width" min="8" max="256" value="48"></label>' +
     "<label>" + t(o, "Palette", "調色盤") + '<select id="palette">' +
-    '<option value="auto8">' + t(o, "Auto 8 colours", "自動 8 色") + '</option><option value="pico8">PICO-8 (16)</option><option value="gameboy">Game Boy (4)</option>' +
+    '<option value="auto8">' + t(o, "Auto 8 colours", "自動 8 色") + '</option><option value="pico8">PICO-8 (16)</option><option value="gameboy">' + t(o, "Game Boy (4)", "Game Boy (4)") + '</option>' +
     '<option value="nes">NES (55) · Pro</option><option value="endesga32">Endesga 32 · Pro</option><option value="cga">CGA (16) · Pro</option>' +
     '<option value="autoN">' + t(o, "Auto N colours", "自動 N 色") + ' · Pro</option><option value="custom">' + t(o, "Custom HEX", "自訂 HEX") + ' · Pro</option><option value="none">' + t(o, "Unlimited colours", "不限色") + " · Pro</option></select></label>" +
     '<label id="ncolWrap" hidden><span>' + t(o, "Colours", "自動色數") + ' <b id="nv">16</b></span><input type="range" id="ncol" min="2" max="64" value="16"></label>' +
@@ -204,7 +208,7 @@ function success(o) {
     : '<p id="claimMsg">' + t(o, "Fetching your license key… (the payment notification can take up to a minute)", "正在取得你的授權碼…（付款通知可能需要幾秒到一分鐘）") + '</p><p><code id="claimKey"></code></p>';
   return layout(o, "/success", t(o, "Payment complete – PixelSnap", "付款完成｜PixelSnap"), t(o, "Get your PixelSnap Pro license key.", "取得 PixelSnap Pro 授權碼。"),
     '<section class="card prose"><h1>' + t(o, "Thanks for buying PixelSnap Pro", "感謝購買 PixelSnap Pro") + "</h1>" + body +
-    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + '</a> <a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a></p></section>",
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + '</a> ' + link(o, "/license", t(o, "Lost key / cancel", "找回授權碼／取消訂閱")) + "</p></section>",
     '<meta name="robots" content="noindex">');
 }
 
@@ -296,6 +300,14 @@ function ldGuide(o, path, g) {
     { "@context": "https://schema.org", "@type": "Article", headline: g.h, description: g.d, inLanguage: BY[o.lang].ld, mainEntityOfPage: url, dateModified: UPDATED, author: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" }, publisher: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" } }
   ]) + "<\/script>";
 }
+// A guide preset needs Pro when it uses a Pro palette, a width over 64 px, an upscale over x4 or Floyd–Steinberg dithering (same limits as worker.js).
+const FREE_PALETTE_IDS = ["auto8", "pico8", "gameboy"];
+export function needsPro(preset) {
+  if (!preset) return false;
+  const q = new URLSearchParams(preset);
+  const pal = q.get("palette");
+  return (pal && !FREE_PALETTE_IDS.includes(pal)) || Number(q.get("width")) > 64 || Number(q.get("scale")) > 4 || q.get("dither") === "floyd";
+}
 function guidePage(o, slug) {
   const entry = GUIDES[slug], g = entry && entry[o.lang];
   if (!g) return null;
@@ -310,8 +322,22 @@ function guidePage(o, slug) {
     body +
     '<h2>' + t(o, "FAQ", "常見問題") + "</h2>" + g.faq.map((f) => "<h3>" + esc(f[0]) + "</h3><p>" + f[1] + "</p>").join("") +
     (rel.length ? "<h2>" + t(o, "Related guides", "相關教學") + '</h2><ul class="rel">' + rel.map((s) => { const r = relLink(s); return '<li><a href="' + href(o, "/" + s) + '">' + esc(r[0]) + "</a><br><small>" + esc(r[1]) + "</small></li>"; }).join("") + "</ul>" : "") +
-    (KIT_SLUGS.includes(slug) ? kitPromo(o) : "") + '<p class="ctabox"><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a> <small>" + t(o, "Free in your browser. Nothing is uploaded.", "瀏覽器內免費使用，圖片不會上傳。") + "</small></p></article>",
+    (KIT_SLUGS.includes(slug) ? kitPromo(o) : "") + '<p class="ctabox"><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a> <small>" + (needsPro(g.preset) ? t(o, "Preview free · export needs Pro", "預覽免費・匯出需要 Pro") : t(o, "Free in your browser. Nothing is uploaded.", "瀏覽器內免費使用，圖片不會上傳。")) + "</small></p></article>",
     ldGuide(o, path, g));
+}
+// Languages with only a few translated guides: the rest of the library is listed below, as English pages marked (EN).
+function moreEnglish(o) {
+  if (o.lang === "en") return "";
+  const slugs = [...new Set(GROUPS.flatMap((gr) => gr.slugs))].filter((s) => {
+    const have = GUIDES[s] ? GUIDES[s][o.lang] : STATIC_GUIDES[s] && STATIC_GUIDES[s][o.lang];
+    const en = GUIDES[s] ? GUIDES[s].en : STATIC_GUIDES[s] && STATIC_GUIDES[s].en;
+    return !have && en;
+  });
+  if (!slugs.length) return "";
+  return "<h2>" + t(o, "More guides (English only)", "更多教學（僅英文）") + '</h2><ul class="rel">' + slugs.map((s) => {
+    const e = GUIDES[s] ? GUIDES[s].en : STATIC_GUIDES[s].en;
+    return '<li><a href="' + localPath("en", "/" + s) + '" hreflang="en">' + esc(e.h) + " (EN)</a><br><small>" + esc(e.d) + "</small></li>";
+  }).join("") + "</ul>";
 }
 function guidesHub(o) {
   const items = (slugs) => slugs.map((s) => {
@@ -322,7 +348,7 @@ function guidesHub(o) {
   return layout(o, "/guides", t(o, "Pixel Art Guides: AI Fixes, Palettes, Sprite Sheets | PixelSnap", "像素圖教學：AI 像素圖修復、調色盤、精靈圖與引擎匯入｜PixelSnap"),
     t(o, "Practical guides: convert images to pixel art, fix AI-generated pixel art, pick palettes and dithering, and import sprite sheets into Godot, Unity, Aseprite and Phaser.", "把圖片轉成像素圖、修復 AI 像素圖、選調色盤與抖色，以及把精靈圖匯入 Godot、Unity、Aseprite 與 Phaser 的實用教學。"),
     '<article class="card prose"><h1>' + t(o, "Pixel art guides", "像素圖教學") + "</h1><p>" + t(o, "Every guide uses the free PixelSnap tool in your browser and gives concrete settings you can copy.", "每篇教學都使用瀏覽器裡的 PixelSnap 工具，並提供可直接套用的設定值。") + "</p>" +
-    GROUPS.map((gr) => { const li = items(gr.slugs); return li ? "<h2>" + esc(gr[o.lang]) + '</h2><ul class="rel">' + li + "</ul>" : ""; }).join("") +
+    GROUPS.map((gr) => { const li = items(gr.slugs); return li ? "<h2>" + esc(gr[o.lang]) + '</h2><ul class="rel">' + li + "</ul>" : ""; }).join("") + moreEnglish(o) +
     '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + "</a></p></article>");
 }
 

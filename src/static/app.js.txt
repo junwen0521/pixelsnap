@@ -14,14 +14,7 @@
 
   // ---------------- language: English at /, other languages under their own prefix. First visit follows the browser language. ----------------
   document.querySelectorAll("a.lang").forEach(function (a) { a.addEventListener("click", function () { store.set("ps_lang", a.dataset.lang); }); });
-  (function () {
-    var saved = store.get("ps_lang"), path = location.pathname;
-    var avail = (document.body.getAttribute("data-langs") || "en").split(",");
-    var nav = (navigator.languages && navigator.languages[0] || navigator.language || "").toLowerCase().slice(0, 2);
-    var want = PREFIXES[nav] !== undefined ? nav : "en";
-    // crawlers and people who picked a language are never redirected; only a first visit on an English page
-    if (!saved && want !== "en" && CUR === "en" && avail.indexOf(want) >= 0 && !/^\/(zh-tw|ja|es|pt-br|de)(\/|$)/.test(path)) location.replace(PREFIXES[want] + (path === "/" ? "" : path) + location.search + location.hash);
-  })();
+  // The redirect to the saved / browser language runs inline in <head> (see HEAD_JS in pages.js) so the page never flashes in the wrong language.
 
   var license = store.get(LS_KEY) || "";
   var device = store.get("ps_device");
@@ -35,6 +28,15 @@
     return fetch(path, opts).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
   }
   function fmtTime(iso) { try { return new Date(iso).toLocaleString(ZH ? "zh-TW" : (CUR === "en" ? undefined : LANG), { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }); } catch (e) { return iso; } }
+
+  // daily reset time in the visitor's own time zone (pricing / home tables)
+  document.querySelectorAll(".reset-utc").forEach(function (el) {
+    try {
+      var n = new Date(), d = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 0, 0));
+      var tm = d.toLocaleTimeString(ZH ? "zh-TW" : (CUR === "en" ? undefined : LANG), { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+      el.textContent = el.getAttribute("data-tpl").replace("{time}", tm);
+    } catch (e) {}
+  });
 
   // ---------------- pricing page: checkout ----------------
   document.querySelectorAll("button.buy").forEach(function (b) {
@@ -427,16 +429,20 @@
   function toCanvas(im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); return c; }
   function pngBytes(canvas) { return new Promise(function (res) { canvas.toBlob(function (b) { b.arrayBuffer().then(function (ab) { res(new Uint8Array(ab)); }); }, "image/png"); }); }
 
-  var PRO_NAMES = { width: T("width over 64 px", "寬度超過 64 px"), scale: T("upscale over ×4", "放大超過 ×4"), spritesheet: T("sprite sheet batch", "精靈圖批次"), palette: T("this palette", "這個調色盤"), dither: T("Floyd–Steinberg dithering", "Floyd–Steinberg 抖色") };
+  // Free limits: output WIDTH up to 64 px (height only has a 512 px safety cap), upscale up to x4, three palettes, Bayer dithering, no batches.
+  var PRO_NAMES = { width: function (d) { return F("output width over 64 px (yours: {w} px)", "輸出寬度超過 64 px（目前 {w} px）", { w: d.w }); }, height: function (d) { return F("image height over {h} px", "圖片高度超過 {h} px", { h: 512 }); }, scale: T("upscale over ×4", "放大超過 ×4"), spritesheet: T("sprite sheet batch", "精靈圖批次"), palette: T("this palette", "這個調色盤"), dither: T("Floyd–Steinberg dithering", "Floyd–Steinberg 抖色") };
+  function proName(f, d) { var n = PRO_NAMES[f]; return typeof n === "function" ? n(d) : (n || f); }
+  // a message with a link to the localized pricing page (paywall and daily-limit messages)
+  function msgUp(text) { var m = $("msg"); m.textContent = text + " "; var a = document.createElement("a"); a.href = (PREFIXES[CUR] || "") + "/pricing"; a.textContent = T("Upgrade", "升級 Pro"); m.appendChild(a); }
   $("export").addEventListener("click", function () {
     if (!results.length) return;
     var s = settings();
-    var maxW = results.reduce(function (m, r) { return Math.max(m, r.width, r.height); }, 0);
+    var maxW = results.reduce(function (m, r) { return Math.max(m, r.width); }, 0), maxH = results.reduce(function (m, r) { return Math.max(m, r.height); }, 0);
     $("export").disabled = true;
-    api("/api/export", { method: "POST", body: JSON.stringify({ width: maxW, scale: s.scale, palette: s.palette, dither: s.dither, gridfix: s.gridfix, kind: results.length > 1 ? "sheet" : "single", frames: results.length }) })
+    api("/api/export", { method: "POST", body: JSON.stringify({ width: maxW, height: maxH, scale: s.scale, palette: s.palette, dither: s.dither, gridfix: s.gridfix, kind: results.length > 1 ? "sheet" : "single", frames: results.length }) })
       .then(function (j) {
-        if (j._status === 402) { msg(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: (j.features || []).map(function (f) { return PRO_NAMES[f] || f; }).join(T(", ", "、")) })); return; }
-        if (j._status === 429) { msg(F("You used today's {n} free exports. Resets {t}.", "今天的 {n} 次免費匯出已用完，重置時間 {t}。", { n: j.limit, t: fmtTime(j.resetAt) })); refreshStatus(); return; }
+        if (j._status === 402) { msgUp(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: (j.features || []).map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) })); return; }
+        if (j._status === 429) { msgUp(F("You used today's {n} free exports. Resets {t}.", "今天的 {n} 次免費匯出已用完，重置時間 {t}。", { n: j.limit, t: fmtTime(j.resetAt) })); refreshStatus(); return; }
         if (j._status === 403) { msg(T("This key was used on too many browsers today.", "這組授權碼今天在太多瀏覽器使用。")); return; }
         if (!j.ok) { msg(T("Export failed, please try again.", "匯出失敗，請稍後再試")); return; }
         var k = s.scale, done;

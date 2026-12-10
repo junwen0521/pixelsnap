@@ -32,7 +32,7 @@ export default {
   "faq": [
    [
     "人像要用幾針才夠？",
-    "想看得出眼睛和嘴巴，橫向至少 60 到 80 針。14 格布上 70 針約 5 吋。簡單的卡通臉可以更少。"
+    "想看得出眼睛和嘴巴，橫向至少 60 到 80 針。免費版最寬 64，超過 64 針需要 Pro。14 格布上 70 針約 5 吋。簡單的卡通臉可以更少。"
    ],
    [
     "要用幾種繡線顏色？",
@@ -111,10 +111,10 @@ export default {
   "preset": "width=29&palette=auto8&dither=none&scale=4"
  },
  "photo-to-pixel-art-minecraft": {
-  "t": "照片轉 Minecraft 像素畫：寬度、顏色與建造計畫｜PixelSnap",
-  "d": "規劃 Minecraft 像素畫：決定方塊寬度、把顏色限制在你有的方塊上，並了解 PixelSnap 能做和不能做什麼。圖片只在瀏覽器處理。",
-  "h": "照片轉 Minecraft 像素畫：方塊寬度、顏色與建造計畫",
-  "lead": "在 Minecraft 的像素畫裡，一個像素就是一個方塊，所以建造藍圖就是一張顏色很少的小圖。PixelSnap 負責做出這張圖：把照片縮到你指定的方塊數，並減少顏色。它不認識遊戲裡的方塊顏色，所以最後一步「把顏色對應到方塊」要由你完成，下面說明怎麼做最快。",
+  "t": "照片轉 Minecraft 像素圖：寬度、顏色與建造計畫｜PixelSnap",
+  "d": "規劃 Minecraft 像素圖：決定方塊寬度、把顏色限制在你有的方塊上，並了解 PixelSnap 能做和不能做什麼。圖片只在瀏覽器處理。",
+  "h": "照片轉 Minecraft 像素圖：方塊寬度、顏色與建造計畫",
+  "lead": "在 Minecraft 的像素圖裡，一個像素就是一個方塊，所以建造藍圖就是一張顏色很少的小圖。PixelSnap 負責做出這張圖：把照片縮到你指定的方塊數，並減少顏色。它不認識遊戲裡的方塊顏色，所以最後一步「把顏色對應到方塊」要由你完成，下面說明怎麼做最快。",
   "body": [
    "<h2>步驟一：決定寬度（方塊數）</h2>",
    "<p>把「像素寬度」設成橫向的方塊數，高度依照片比例決定，例如 3:2 的照片在寬 64 時高度是 43 格。建造時間隨面積成長，建議從小的開始。</p>",
@@ -139,7 +139,7 @@ export default {
   ],
   "faq": [
    [
-    "Minecraft 像素畫的圖片用多大最好？",
+    "Minecraft 像素圖的圖片用多大最好？",
     "牆面畫建議寬 32 到 64 個方塊。再大要花很多小時；128 個方塊相當於一張地圖物品的大小。"
    ],
    [
@@ -177,7 +177,7 @@ export default {
    "<table class=\"cmp\"><tr><th>風格</th><th>寬度</th><th>調色盤</th><th>抖色</th><th>匯出</th></tr>",
    "<tr><td>NES 畫面（寬 256）</td><td>64</td><td>NES（Pro）或自動 8 色</td><td>Bayer</td><td>×4 ＝ 256 px</td></tr>",
    "<tr><td>Game Boy 畫面（寬 160）</td><td>40</td><td>Game Boy</td><td>Bayer</td><td>×4 ＝ 160 px</td></tr>",
-   "<tr><td>粗像素角色風</td><td>32</td><td>自動 8 色或 PICO-8</td><td>無</td><td>×4 或 ×8</td></tr></table>",
+   "<tr><td>粗像素角色風</td><td>32</td><td>自動 8 色或 PICO-8</td><td>無</td><td>×4（Pro 可用 ×8）</td></tr></table>",
    "<p>直接試試：<a href=\"{{L}}/app?width=64&amp;palette=auto8&amp;dither=bayer&amp;scale=4\">NES 尺寸、自動 8 色</a>（免費）、<a href=\"{{L}}/app?width=40&amp;palette=gameboy&amp;dither=bayer&amp;scale=4\">Game Boy 畫面</a>（免費）、<a href=\"{{L}}/app?width=64&amp;palette=nes&amp;dither=bayer&amp;scale=4\">NES 調色盤</a>（預覽免費，匯出需要 Pro）。</p>",
    "<h2>先處理照片</h2>",
    "<ul>",

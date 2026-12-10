@@ -27,6 +27,7 @@ details input{width:100%;margin:6px 0}
 fieldset{border:1px solid #3b3657;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:8px}fieldset legend{font-size:13px;color:#9a94b3}
 .nav nav{display:flex;flex-wrap:wrap;gap:4px 16px}.nav nav a{margin-left:0}.langmenu{position:relative}.langmenu summary{cursor:pointer;list-style:none;border:1px solid #5a5480;border-radius:6px;padding:0 8px;color:#ece8f5;white-space:nowrap}.langmenu summary::-webkit-details-marker{display:none}.langmenu summary:hover,.langmenu[open] summary{background:#2c2945}
 .langmenu ul{position:absolute;right:0;top:calc(100% + 6px);z-index:20;margin:0;padding:6px;list-style:none;background:#1d1b2e;border:1px solid #5a5480;border-radius:8px;min-width:170px;box-shadow:0 8px 24px #0008}.langmenu li a{display:block;margin:0;padding:6px 10px;border-radius:6px;white-space:nowrap}.langmenu li a:hover{background:#2c2945}
+@media(max-width:600px){.langmenu ul{position:fixed;left:8px;right:8px;top:auto;min-width:0;max-height:70vh;overflow-y:auto}.langmenu li a{white-space:normal}}
 @media(max-width:600px){main{padding:12px}.nav{padding:10px 12px}.cmp{font-size:13px}.cmp td,.cmp th{padding:6px 4px}.hero{padding:20px 4px}.price .amt{font-size:28px}}
 .cmp{display:block;overflow-x:auto}.prose code{font-size:14px;word-break:break-all}
 

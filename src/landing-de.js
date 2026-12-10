@@ -18,8 +18,8 @@ export default {
    "<table class=\"cmp\"><tr><th>Bild</th><th>Breite</th><th>Palette</th><th>Dithering</th><th>Warum</th></tr>",
    "<tr><td>Porträt oder Avatar</td><td>48</td><td>Auto 8</td><td>Bayer</td><td>Bei etwa 48 px bleiben Augen und Mund lesbar; Hautverläufe brauchen Dithering, damit keine Streifen entstehen.</td></tr>",
    "<tr><td>Landschaftsfoto</td><td>64</td><td>Auto 8 (Pro: Auto 16)</td><td>Bayer</td><td>Der Himmel ist ein großer Verlauf: ohne Dithering wird er zu flachen Streifen.</td></tr>",
-   "<tr><td>Logo oder flache Illustration</td><td>32–48</td><td>PICO-8</td><td>Kein</td><td>Flächige Farben brauchen kein Dithering, und eine feste Palette hält die Farben knackig.</td></tr>",
-   "<tr><td>Figur oder Gegenstand</td><td>32</td><td>PICO-8 (Pro: Endesga 32)</td><td>Kein</td><td>Kleine Sprites wirken mit wenigen Farben und sauberen Kanten am klarsten.</td></tr>",
+   "<tr><td>Logo oder flache Illustration</td><td>32–48</td><td>PICO-8</td><td>Ohne</td><td>Flächige Farben brauchen kein Dithering, und eine feste Palette hält die Farben knackig.</td></tr>",
+   "<tr><td>Figur oder Gegenstand</td><td>32</td><td>PICO-8 (Pro: Endesga 32)</td><td>Ohne</td><td>Kleine Sprites wirken mit wenigen Farben und sauberen Kanten am klarsten.</td></tr>",
    "<tr><td>Handheld-Look</td><td>64</td><td>Game Boy</td><td>Bayer</td><td>Es gibt nur vier Töne, deshalb übernimmt geordnetes Dithering die Mitteltöne.</td></tr>",
    "</table>",
    "<p>Die kostenlose Version geht bis 64 px Breite und Vergrößerung ×4. Pro reicht bis 256 px und ×16.</p>",
@@ -90,7 +90,7 @@ export default {
   "faq": [
    [
     "Wie viele Stiche braucht ein Porträt?",
-    "Mindestens 60 bis 80 in der Breite, wenn Augen und Mund erkennbar sein sollen. Auf 14-ct-Stoff sind 70 Stiche etwa 12,7 cm. Für einfache Comic-Gesichter reichen weniger."
+    "Mindestens 60 bis 80 in der Breite, wenn Augen und Mund erkennbar sein sollen. Die kostenlose Version endet bei 64, alles darüber braucht Pro. Auf 14-ct-Stoff sind 70 Stiche etwa 12,7 cm. Für einfache Comic-Gesichter reichen weniger."
    ],
    [
     "Wie viele Garnfarben soll ich verwenden?",
@@ -124,7 +124,7 @@ export default {
    "<tr><td>32</td><td>1.024</td><td>Ein Logo, ein Gesicht oder ein Gegenstand; ein Abend Bauzeit.</td></tr>",
    "<tr><td>48</td><td>2.304</td><td>Ein Porträt an der Wand.</td></tr>",
    "<tr><td>64</td><td>4.096</td><td>Die Grenze der kostenlosen Version; ein Wandbild mit viel Detail.</td></tr>",
-   "<tr><td>128 (Pro)</td><td>16.384</td><td>Die Größe einer Karte in der nächsten Zoomstufe.</td></tr></table>",
+   "<tr><td>128 (Pro)</td><td>16.384</td><td>Die Größe einer Karte in der nächstgelegenen Zoomstufe (Stufe 0).</td></tr></table>",
    "<h2>Schritt 2: Entscheide, wie viele Blockfarben du hast</h2>",
    "<p>Blöcke wie Wolle und Beton gibt es in einer Familie von 16 Farbstofffarben, dazu natürliche Blöcke wie Stein, Sand oder Bretter. Liste die Blocksorten auf, die du sammeln willst: Diese Zahl ist deine Farbanzahl. Auto 8 (kostenlos) passt für viele Bilder. Pro wählt automatisch zwischen 2 und 64.</p>",
    "<h2>Schritt 3: Farben den Blöcken zuordnen</h2>",
@@ -163,5 +163,109 @@ export default {
   ],
   "cta": "Bau planen",
   "preset": "width=48&palette=auto8&dither=none&scale=4"
+ },
+ "photo-to-perler-bead-pattern": {
+  "t": "Foto zu Bügelperlen-Vorlage: Steckplatte und Farben",
+  "d": "Verwandle ein Foto in eine Bügelperlen-Vorlage für deine Steckplatten: 29 Perlen oder ein Vielfaches wählen, Farben auf deinen Vorrat begrenzen, ohne Dithering.",
+  "h": "Vom Foto zur Bügelperlen-Vorlage (Perler, Hama): Steckplatte und Farben",
+  "lead": "Eine Bügelperlen-Vorlage ist ein Pixelbild, in dem jedes Pixel eine Perle auf einem Stift ist. Damit wird die Größenfrage greifbar: Wie viele Stifte breit, auf wie vielen Platten? PixelSnap verkleinert ein Foto auf genau dieses Raster und begrenzt die Farbanzahl. Perlen zählen, stecken und bügeln musst du selbst.",
+  "body": [
+   "<h2>Von der Steckplatte ausgehen</h2>",
+   "<p>Die verbreitete große quadratische Steckplatte für Standard-Bügelperlen mit 5 mm (Perler und Hama Midi) hat 29 × 29 Stifte. Prüfe deine eigene Platte und stelle die <b>Pixelbreite</b> auf die Zahl der Stifte in der Breite ein. Platten lassen sich mit Verbindern zusammenstecken, ein größeres Bild ist also ein Vielfaches einer Platte. Eine Perle ist 5 mm breit, die fertige Breite ist daher die Perlenzahl mal 5 mm. <a href=\"{{L}}/app?width=29&amp;palette=auto8&amp;dither=none&amp;scale=4\">Mit dieser Voreinstellung</a> startest du direkt bei 29 Perlen Breite.</p>",
+   "<table class=\"cmp\"><tr><th>Aufbau</th><th>Perlen in der Breite</th><th>Fertige Breite</th><th>Tool</th></tr>",
+   "<tr><td>1 Platte</td><td>29</td><td>etwa 14,5 cm</td><td>Kostenlos</td></tr>",
+   "<tr><td>2 Platten nebeneinander</td><td>58</td><td>etwa 29 cm</td><td>Kostenlos (bis 64)</td></tr>",
+   "<tr><td>3 Platten nebeneinander</td><td>87</td><td>etwa 43,5 cm</td><td>Pro (über 64)</td></tr></table>",
+   "<p>Die Höhe ergibt sich aus der Form deines Fotos. Willst du ein Quadrat, schneide das Foto vor dem Umwandeln quadratisch zu. Bei mehreren Platten teilst du das fertige Bild in beiden Richtungen alle 29 Perlen und steckst eine Platte nach der anderen.</p>",
+   "<h2>Farben auf deinen Perlenvorrat begrenzen</h2>",
+   "<p>Perlensets gibt es in einer festen Farbauswahl. Wandle mit <b>Auto 8</b> um, wenn das Motiv einfach ist, oder stimme mit der automatischen Farbanzahl von Pro (2 bis 64) die Zahl der Farben auf deinen Vorrat ab. Weniger Farben bedeuten außerdem weniger Sortierarbeit. PixelSnap kennt weder Perlenmarken noch Farbnamen: Jede Farbe im Ergebnis ordnest du nach Augenmaß der ähnlichsten Perle zu.</p>",
+   "<h2>Kein Dithering</h2>",
+   "<p>Einzelne Perlen zweier Farben im Wechsel sehen nach dem Bügeln wie Sprenkel aus. Lass das Dithering auf <b>Ohne</b> und gönn den Farben zusammenhängende Flächen; die lassen sich auch viel leichter stecken.</p>",
+   "<h2>Für Perlen gestalten, nicht für Fotos</h2>",
+   "<ul>",
+   "<li><b>Ein Detail ist mindestens eine Perle.</b> Ein Auge ist eine einzige Perle, wähle also einfache Motive mit hohem Kontrast.</li>",
+   "<li><b>Transparente Pixel bleiben leer.</b> Hat dein PNG einen transparenten Hintergrund, bleiben die Stifte dort frei. Die Option Umriss legt einen dunklen Rand von einem Pixel um das Motiv, der es besser hervorhebt.</li>",
+   "<li><b>Perlen sind rund.</b> Diagonalen werden zu Treppen, meide also dünne Schrägen.</li>",
+   "<li><b>Erst der Kontrast.</b> Erhöhe den Kontrast des Fotos vor dem Umwandeln; Perlen sind deckende, flache Farben und wirken verschmolzen dunkler.</li>",
+   "</ul>",
+   "<h2>Vom Bild zu den Perlen</h2>",
+   "<p>Exportiere mit Vergrößerung ×4 oder mehr und drucke das Bild aus, oder behalte es auf dem Tablet. Zeichne auf dem Ausdruck alle zehn Perlen eine Linie, damit du nicht den Faden verlierst. Stecke die Perlen Farbe für Farbe. Beim Bügeln nimmst du das Bügelpapier und die Temperatur, die der Hersteller der Perlen empfiehlt. PixelSnap zeichnet kein nummeriertes Raster und zählt keine Perlen pro Farbe.</p>"
+  ],
+  "faq": [
+   [
+    "Wie groß ist eine Steckplatte für Perler oder Hama?",
+    "Die verbreitete große quadratische Platte hat 29 × 29 Stifte. Kleine und runde Platten sind anders, prüfe deine also, bevor du die Breite wählst."
+   ],
+   [
+    "Wie viele Farben soll ich nehmen?",
+    "So viele, wie du Perlen besitzt. Schon acht Farben ergeben ein klares Porträt; weniger, wenn du weniger sortieren willst."
+   ],
+   [
+    "Sagt mir PixelSnap, wie viele Perlen jeder Farbe ich brauche?",
+    "Nein. Du bekommst das reduzierte Pixelbild. Zähle die Farben im Ergebnis, zum Beispiel mit einem Farbzähler in einem Bildeditor."
+   ],
+   [
+    "Kann ich eine Vorlage größer als eine Platte machen?",
+    "Ja. Nimm ein Vielfaches der Plattengröße, etwa 58 Perlen für zwei Platten nebeneinander, und verbinde die Platten mit Verbindern."
+   ]
+  ],
+  "rel": [
+   "photo-to-cross-stitch-pixel-pattern",
+   "image-to-pixel-art"
+  ],
+  "cta": "Perlenvorlage erstellen",
+  "preset": "width=29&palette=auto8&dither=none&scale=4"
+ },
+ "image-to-8-bit": {
+  "t": "Bild in 8-Bit-Optik: Foto im Retro-Konsolen-Look",
+  "d": "Foto in 8-Bit-Pixelbild verwandeln: was der Begriff wirklich bedeutet, welche Breiten und Paletten nach NES oder Game Boy aussehen und wann Dithering hilft.",
+  "h": "Bild in 8 Bit umwandeln: was der Begriff bedeutet und welche Einstellungen den Look treffen",
+  "lead": "Wer nach „8-Bit“ sucht, meint drei verschiedene Dinge: den Look der NES-Ära, eine winzige Palette oder einfach grobe Pixel. Diese Anleitung trennt die drei, damit du deine Einstellungen gezielt wählst, statt zu probieren.",
+  "body": [
+   "<h2>Was „8-Bit“ eigentlich meint</h2>",
+   "<p>Der Begriff stammt von den Prozessoren der Konsolen und Heimcomputer der 1980er wie NES, Master System und Game Boy, die Daten in Acht-Bit-Einheiten verarbeiteten. Über Farben sagt er nichts. „8-Bit-Farbe“ bedeutet in der Grafikkartensprache 256 Farben pro Pixel, das ist etwas anderes. Gemeinsam hatten die Konsolen eine kleine, feste Palette und eine niedrige Auflösung: Das NES zeichnete 256×240 Pixel, der Game Boy 160×144 Pixel in vier Grüntönen.</p>",
+   "<h2>Eine Breite wählen, die zu einem echten Bildschirm passt</h2>",
+   "<p>Ein Bild wirkt echt, wenn die Breite ein Teiler der Bildschirmbreite der Konsole ist und du mit der passenden Vergrößerung exportierst. Dann entspricht jede Quellzelle derselben Anzahl Bildschirmpixel wie auf dem Gerät.</p>",
+   "<table class=\"cmp\"><tr><th>Look</th><th>Breite</th><th>Palette</th><th>Dithering</th><th>Export</th></tr>",
+   "<tr><td>NES-Bildschirm (256 px breit)</td><td>64</td><td>NES (Pro) oder Auto 8</td><td>Bayer</td><td>×4 = 256 px</td></tr>",
+   "<tr><td>Game-Boy-Bildschirm (160 px breit)</td><td>40</td><td>Game Boy</td><td>Bayer</td><td>×4 = 160 px</td></tr>",
+   "<tr><td>Grober Sprite-Look</td><td>32</td><td>Auto 8 oder PICO-8</td><td>Ohne</td><td>×4 (×8 mit Pro)</td></tr></table>",
+   "<p>Probiere es direkt aus: <a href=\"{{L}}/app?width=64&amp;palette=auto8&amp;dither=bayer&amp;scale=4\">Bild in NES-Größe mit 8 automatischen Farben</a> (kostenlos), <a href=\"{{L}}/app?width=40&amp;palette=gameboy&amp;dither=bayer&amp;scale=4\">Game-Boy-Bildschirm</a> (kostenlos), <a href=\"{{L}}/app?width=64&amp;palette=nes&amp;dither=bayer&amp;scale=4\">NES-Palette</a> (Vorschau kostenlos, Export braucht Pro).</p>",
+   "<h2>Das Foto vorbereiten</h2>",
+   "<ul>",
+   "<li><b>Kontrast und Sättigung erhöhen.</b> Kleine Paletten ebnen die Mitteltöne ein, starte also mit einem kräftigeren Bild, als du denkst zu brauchen.</li>",
+   "<li><b>Den Hintergrund vereinfachen.</b> Schneide eng auf das Motiv zu oder weichzeichne den Hintergrund vorher; ein unruhiger Hintergrund frisst deine wenigen Pixel.</li>",
+   "<li><b>Gesichter brauchen Platz.</b> Unter etwa 48 px Breite verliert ein Gesicht die Augen. Wähle lieber einen engeren Ausschnitt als eine kleinere Breite.</li>",
+   "</ul>",
+   "<h2>Dithering: die Retro-Methode</h2>",
+   "<p>Die Grafiker der alten Geräte täuschten zusätzliche Abstufungen mit festen, sich wiederholenden Mustern vor, genau das tut geordnetes Dithering (Bayer). Zufälliges Rauschen ist eine moderne Gewohnheit. Nimm Bayer für Fotos mit weichen Verläufen wie Himmel und Haut und Ohne für flache Illustrationen und Logos. Floyd–Steinberg (Pro) liefert ein weicheres, weniger retro wirkendes Ergebnis.</p>",
+   "<h2>Was kostenlos ist und was Pro braucht</h2>",
+   "<p>Kostenlos: Breiten bis 64 px, Vergrößerung bis ×4, die Paletten Auto 8, PICO-8 und Game Boy sowie Bayer-Dithering. Pro: Breiten bis 256 px, die Paletten NES, CGA und Endesga 32, eine eigene HEX-Liste und beliebig viele automatische Farben. Die NES-Palette kannst du kostenlos in der Vorschau ansehen, für den Export brauchst du Pro.</p>"
+  ],
+  "faq": [
+   [
+    "Ist 8-Bit dasselbe wie 256 Farben?",
+    "Nein. „8-Bit-Farbe“ heißt in der Grafikkartensprache 256 Farben pro Pixel. Bei Konsolen beschreibt 8 Bit den Prozessor, und die Geräte zeigten gleichzeitig weit weniger Farben."
+   ],
+   [
+    "Welche Palette wirkt am meisten nach 8 Bit?",
+    "Die NES-Palette für den Konsolen-Look, Game Boy für das grüne Handheld, PICO-8 für den bunten 16-Farben-Look einer Fantasy-Konsole. Auto 8 baut die Palette aus deinem Bild und gibt die treuesten Farben."
+   ],
+   [
+    "Wie breit sollte ein bildschirmfüllendes Bild sein?",
+    "64 px bei ×4 ergeben 256 px, die Breite eines NES-Bildschirms. 40 px bei ×4 ergeben 160 px, die Breite eines Game-Boy-Bildschirms."
+   ],
+   [
+    "Warum sieht mein Foto matschig aus?",
+    "Meist ist die Breite zu klein für die Details oder die Palette zu klein für das Foto. Erhöhe zuerst den Kontrast, dann die Breite und probiere dann Bayer-Dithering."
+   ]
+  ],
+  "rel": [
+   "image-to-pixel-art",
+   "photo-to-cross-stitch-pixel-pattern",
+   "photo-to-pixel-art-minecraft"
+  ],
+  "cta": "8-Bit-Bild erstellen",
+  "preset": "width=64&palette=auto8&dither=bayer&scale=4"
  }
 };

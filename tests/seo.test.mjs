@@ -51,7 +51,7 @@ for (const s of slugs) {
     else if (!cjk) assert.ok(title.length <= 72, path + " title may be truncated in results: " + title.length);
     assert.ok(!titles.has(title) && !descs.has(desc), path + " duplicate title/description");
     titles.set(title, path); descs.set(desc, path);
-    assert.ok(r.txt.startsWith("<!doctype html><html lang=\"" + BY[l].html + "\">"), path + " html lang");
+    assert.ok(r.txt.startsWith("<!doctype html><html lang=\"" + BY[l].html + "\" data-cur="), path + " html lang");
     assert.equal((r.txt.match(/<h1[ >]/g) || []).length, 1, path + " exactly one h1");
     assert.ok(r.txt.includes('<link rel="canonical" href="https://pixelsnap.test' + path + '">'), path + " canonical");
     assert.ok(r.txt.includes('property="og:image"') && r.txt.includes('name="twitter:card" content="summary_large_image"'), path + " og");

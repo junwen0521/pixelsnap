@@ -29,7 +29,7 @@ export default {
     "<h2>5. Dither or not?</h2>",
     "<p>For sprites, almost always not. Dithering exists for gradients, and a 32 px sprite has too few pixels for a pattern to look intentional: it reads as noise. Keep dithering off, and try Bayer only on a large shaded area such as a cape.</p>",
     "<h2>6. Export size</h2>",
-    "<p><b>Export upscale</b> turns every pixel into an n×n block so the file stays crisp. Use ×1 when your engine scales sprites itself (the usual choice for a game: import at 1× and scale in the engine with nearest-neighbour filtering), and ×8 or higher for previews and store art. Free exports go up to ×4, Pro up to ×16. For animations see <a href=\"/sprite-sheet-maker\">making a sprite sheet</a> and <a href=\"/godot-4-spriteframes-import\">importing it into Godot 4</a>.</p>"
+    "<p><b>Export upscale</b> turns every pixel into an n×n block so the file stays crisp. Use ×1 when your engine scales sprites itself (the usual choice for a game: import at 1× and scale in the engine with nearest-neighbour filtering), and ×8 or higher for previews and store art (anything above ×4 is a Pro feature). Free exports go up to ×4, Pro up to ×16. For animations see <a href=\"/sprite-sheet-maker\">making a sprite sheet</a> and <a href=\"/godot-4-spriteframes-import\">importing it into Godot 4</a>.</p>"
    ],
    "faq": [
     [
@@ -73,7 +73,7 @@ export default {
     "<table class=\"cmp\"><tr><th>Look</th><th>Width</th><th>Palette</th><th>Dithering</th><th>Export</th></tr>",
     "<tr><td>NES screen (256 px wide)</td><td>64</td><td>NES (Pro) or Auto 8</td><td>Bayer</td><td>×4 = 256 px</td></tr>",
     "<tr><td>Game Boy screen (160 px wide)</td><td>40</td><td>Game Boy</td><td>Bayer</td><td>×4 = 160 px</td></tr>",
-    "<tr><td>Chunky sprite look</td><td>32</td><td>Auto 8 or PICO-8</td><td>None</td><td>×4 or ×8</td></tr></table>",
+    "<tr><td>Chunky sprite look</td><td>32</td><td>Auto 8 or PICO-8</td><td>None</td><td>×4 (×8 with Pro)</td></tr></table>",
     "<p>Try them directly: <a href=\"/app?width=64&amp;palette=auto8&amp;dither=bayer&amp;scale=4\">NES-sized picture, 8 automatic colours</a> (free), <a href=\"/app?width=40&amp;palette=gameboy&amp;dither=bayer&amp;scale=4\">Game Boy screen</a> (free), <a href=\"/app?width=64&amp;palette=nes&amp;dither=bayer&amp;scale=4\">NES palette</a> (preview free, export needs Pro).</p>",
     "<h2>Prepare the photo first</h2>",
     "<ul>",
@@ -147,7 +147,7 @@ export default {
    "faq": [
     [
      "How many stitches should a portrait have?",
-     "At least 60 to 80 across if you want recognisable eyes and mouth. With 14-count fabric, 70 stitches is five inches. Smaller grids work for simple cartoon faces."
+     "At least 60 to 80 across if you want recognisable eyes and mouth. The free plan stops at 64, so 65 to 80 stitches needs Pro. With 14-count fabric, 70 stitches is five inches. Smaller grids work for simple cartoon faces."
     ],
     [
      "How many thread colours should I use?",
@@ -310,7 +310,7 @@ export default {
    "faq": [
     [
      "What size should a pixel art avatar be?",
-     "A grid of 40 to 64 pixels wide, exported with a whole-number upscale. 48 × 48 at ×8 gives 384 px."
+     "A grid of 40 to 64 pixels wide, exported with a whole-number upscale. 48 × 48 at ×4 gives 192 px; ×8 (384 px) needs Pro."
     ],
     [
      "Is my photo uploaded?",

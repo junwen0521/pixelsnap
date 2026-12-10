@@ -13,6 +13,22 @@ const call = async (path, init = {}, e = env, ip = "1.2.3.4") => { init.headers 
 const exp = (body, d, ip, e) => call("/api/export", { method: "POST", body: JSON.stringify(body), headers: d ? { "x-device": d } : {} }, e, ip);
 const free = { width: 48, scale: 4, palette: "pico8", dither: "bayer", kind: "single", frames: 1 };
 
+// free limit is on output WIDTH (what every page says); height only has a safety cap
+{
+  const ip = "7.7.7.77", d1 = dev(9001), d2 = dev(9002), d3 = dev(9003), d4 = dev(9004), d5 = dev(9005);
+  const portrait = await exp({ ...free, width: 56, height: 75 }, d1, ip);
+  assert.equal(portrait.s, 200, "3:4 portrait at width 56 (56x75) exports for free");
+  const tall = await exp({ ...free, width: 64, height: 512 }, d2, ip);
+  assert.equal(tall.s, 200, "64x512 (1:8 portrait) still free");
+  const wide = await exp({ ...free, width: 65, height: 40 }, d3, ip);
+  assert.equal(wide.s, 402); assert.deepEqual(wide.j.features, ["width"]); assert.match(wide.j.message, /64 px wide \(this one is 65 px wide\)/, "402 states the real reason");
+  const huge = await exp({ ...free, width: 64, height: 5000 }, d4, ip);
+  assert.equal(huge.s, 402); assert.deepEqual(huge.j.features, ["height"]); assert.match(huge.j.message, /px tall/, "height safety cap");
+  const legacy = await exp({ ...free, width: 64 }, d5, ip);
+  assert.equal(legacy.s, 200, "old clients that send only width still work");
+}
+console.log("ok   free limit is on output width only; height has a safety cap; 402 message states the reason");
+
 // pages, both languages
 for (const p of ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/license", "/privacy", "/terms", "/success"]) {
   for (const pre of ["", "/zh-tw"]) {

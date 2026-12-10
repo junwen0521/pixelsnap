@@ -66,7 +66,7 @@ export default {
   "body": [
    "<h2>Paso 1: elige el tamaño en puntadas</h2>",
    "<p>Ajusta el <b>Ancho en píxeles</b> al número de puntadas de ancho; la altura sigue la forma de tu foto. El tamaño final depende del conteo de la tela (puntadas por pulgada): tamaño en pulgadas = puntadas ÷ conteo, y se multiplica por 2,54 para pasar a centímetros. Si bordas sobre dos hilos de la tela en lino o tela de tejido regular, divide antes el conteo entre dos (el lino de 28 hilos bordado sobre dos hilos equivale a 14 puntadas por pulgada).</p>",
-   "<table class=\"cmp\"><tr><th>Puntadas de ancho</th><th>Tela de 11</th><th>Tela de 14</th><th>Tela de 18</th></tr>",
+   "<table class=\"cmp\"><tr><th>Puntadas de ancho</th><th>Aida de 11</th><th>Aida de 14</th><th>Aida de 18</th></tr>",
    "<tr><td>32</td><td>7,4 cm</td><td>5,8 cm</td><td>4,5 cm</td></tr>",
    "<tr><td>48</td><td>11,1 cm</td><td>8,7 cm</td><td>6,8 cm</td></tr>",
    "<tr><td>64 (límite gratuito)</td><td>14,8 cm</td><td>11,6 cm</td><td>9,0 cm</td></tr>",
@@ -90,7 +90,7 @@ export default {
   "faq": [
    [
     "¿Cuántas puntadas necesita un retrato?",
-    "Entre 60 y 80 de ancho como mínimo si quieres ojos y boca reconocibles. En tela de 14, 70 puntadas son unos 12,7 cm. Para caras de dibujos sencillos bastan menos."
+    "Entre 60 y 80 de ancho como mínimo si quieres ojos y boca reconocibles. La versión gratuita llega a 64; de 65 a 80 hace falta Pro. En Aida de 14, 70 puntadas son unos 12,7 cm. Para caras de dibujos sencillos bastan menos."
    ],
    [
     "¿Cuántos colores de hilo debo usar?",
@@ -163,5 +163,109 @@ export default {
   ],
   "cta": "Planificar una construcción",
   "preset": "width=48&palette=auto8&dither=none&scale=4"
+ },
+ "photo-to-perler-bead-pattern": {
+  "t": "Foto a patrón de cuentas Hama y Perler: placa y colores",
+  "d": "Convierte una foto en un patrón de cuentas para planchar que encaje en tus placas: elige 29 cuentas o un múltiplo, limita los colores a tu stock y evita el tramado.",
+  "h": "De foto a patrón de cuentas Hama y Perler: tamaño de la placa y colores",
+  "lead": "Un patrón de cuentas es una imagen en píxeles en la que cada píxel es una cuenta en una clavija. Así la pregunta del tamaño se vuelve concreta: cuántas clavijas de ancho y en cuántas placas. PixelSnap reduce la foto a esa cuadrícula exacta y limita el número de colores; contar las cuentas y plancharlas depende de ti.",
+  "body": [
+   "<h2>Parte de la placa</h2>",
+   "<p>La placa cuadrada grande más habitual para cuentas estándar de 5 mm (Perler y Hama Midi) tiene 29 × 29 clavijas. Mira la tuya y ajusta el <b>Ancho en píxeles</b> al número de clavijas de ancho. Las placas se pueden unir con conectores, así que una imagen mayor es un múltiplo de una placa. Cada cuenta mide 5 mm, de modo que el ancho final es el número de cuentas por 5 mm. <a href=\"{{L}}/app?width=29&amp;palette=auto8&amp;dither=none&amp;scale=4\">Con este ajuste</a> empiezas directamente con 29 cuentas de ancho.</p>",
+   "<table class=\"cmp\"><tr><th>Disposición</th><th>Cuentas de ancho</th><th>Ancho final</th><th>Herramienta</th></tr>",
+   "<tr><td>1 placa</td><td>29</td><td>unos 14,5 cm</td><td>Gratis</td></tr>",
+   "<tr><td>2 placas una al lado de otra</td><td>58</td><td>unos 29 cm</td><td>Gratis (hasta 64)</td></tr>",
+   "<tr><td>3 placas una al lado de otra</td><td>87</td><td>unos 43,5 cm</td><td>Pro (más de 64)</td></tr></table>",
+   "<p>La altura sigue la forma de la foto. Si quieres un cuadrado, recorta la foto en cuadrado antes de convertirla. Con varias placas, divide la imagen final cada 29 cuentas en ambas direcciones y completa una placa cada vez.</p>",
+   "<h2>Limita los colores a tu stock de cuentas</h2>",
+   "<p>Los sets de cuentas traen una gama de colores fija. Convierte con <b>Auto 8</b> si el motivo es sencillo, o usa el número automático de colores de Pro (de 2 a 64) para ajustarlo a los colores que tienes. Menos colores también significa menos tiempo clasificando. PixelSnap no conoce marcas de cuentas ni nombres de colores: cada color del resultado lo asocias tú, a ojo, con la cuenta más parecida.</p>",
+   "<h2>Sin tramado</h2>",
+   "<p>Cuentas sueltas de dos colores alternadas parecen motas una vez planchadas. Deja el tramado en <b>Ninguno</b> y deja que los colores formen zonas continuas, que además son más fáciles de colocar.</p>",
+   "<h2>Diseña para cuentas, no para fotos</h2>",
+   "<ul>",
+   "<li><b>Un detalle ocupa al menos una cuenta.</b> Un ojo es una sola cuenta, así que elige motivos sencillos y de mucho contraste.</li>",
+   "<li><b>Los píxeles transparentes quedan vacíos.</b> Si tu PNG tiene fondo transparente, las clavijas de esa zona quedan libres. La opción Contorno añade un borde oscuro de un píxel alrededor del motivo, que ayuda a que destaque.</li>",
+   "<li><b>Las cuentas son redondas.</b> Las diagonales se convierten en escaleras, así que evita las diagonales finas.</li>",
+   "<li><b>Primero el contraste.</b> Sube el contraste de la foto antes de convertirla; las cuentas son colores planos y opacos, y al fundirse se ven más oscuras.</li>",
+   "</ul>",
+   "<h2>De la imagen a las cuentas</h2>",
+   "<p>Exporta con ampliación ×4 o más e imprímela, o déjala en una tableta. Traza una línea cada diez cuentas en la impresión para no perder el hilo. Coloca las cuentas color por color. Al planchar, usa el papel de planchado y la temperatura que recomiende el fabricante. PixelSnap no dibuja una cuadrícula numerada ni cuenta las cuentas de cada color.</p>"
+  ],
+  "faq": [
+   [
+    "¿Qué tamaño tiene una placa Perler o Hama?",
+    "La placa cuadrada grande habitual tiene 29 × 29 clavijas. Las placas pequeñas y las redondas son distintas, así que mira la tuya antes de elegir el ancho."
+   ],
+   [
+    "¿Cuántos colores debo usar?",
+    "Tantos como cuentas tengas. Con ocho colores ya sale un retrato claro; menos si quieres clasificar menos."
+   ],
+   [
+    "¿PixelSnap me dice cuántas cuentas de cada color necesito?",
+    "No. Te da la imagen reducida en píxeles. Cuenta cada color en el resultado o con un contador de colores en un editor de imágenes."
+   ],
+   [
+    "¿Puedo hacer un patrón más grande que una placa?",
+    "Sí. Usa un múltiplo del tamaño de la placa, por ejemplo 58 cuentas para dos placas de ancho, y une las placas con conectores."
+   ]
+  ],
+  "rel": [
+   "photo-to-cross-stitch-pixel-pattern",
+   "image-to-pixel-art"
+  ],
+  "cta": "Crear un patrón de cuentas",
+  "preset": "width=29&palette=auto8&dither=none&scale=4"
+ },
+ "image-to-8-bit": {
+  "t": "Imagen a 8 bits: convierte una foto en estilo consola retro",
+  "d": "Convierte una foto en arte de 8 bits: qué significa de verdad el término, qué anchos y paletas dan el aspecto de NES o Game Boy y cuándo ayuda el tramado.",
+  "h": "Imagen a 8 bits: qué significa y qué ajustes dan el aspecto",
+  "lead": "Quien busca «8 bits» se refiere a tres cosas distintas: el aspecto de los juegos de la era NES, una paleta muy pequeña o, simplemente, píxeles grandes. Esta guía las separa para que elijas los ajustes a propósito y no a base de ensayo y error.",
+  "body": [
+   "<h2>A qué se refiere realmente «8 bits»</h2>",
+   "<p>El término viene de los procesadores de las consolas y ordenadores domésticos de los años ochenta, como NES, Master System y Game Boy, que manejaban los datos de ocho en ocho bits. No dice nada de los colores. En el lenguaje de las tarjetas gráficas, «color de 8 bits» significa 256 colores por píxel, que es otra cosa. Lo que compartían las consolas era una paleta pequeña y fija y una resolución baja: la NES dibujaba 256×240 píxeles y la Game Boy 160×144 píxeles en cuatro tonos de verde.</p>",
+   "<h2>Elige un ancho que coincida con una pantalla real</h2>",
+   "<p>La imagen resulta auténtica cuando el ancho divide exactamente el ancho de pantalla de la consola y exportas con la ampliación correspondiente. Así cada celda de origen equivale al mismo número de píxeles de pantalla que en la máquina original.</p>",
+   "<table class=\"cmp\"><tr><th>Aspecto</th><th>Ancho</th><th>Paleta</th><th>Tramado</th><th>Exportación</th></tr>",
+   "<tr><td>Pantalla de NES (256 px de ancho)</td><td>64</td><td>NES (Pro) o Auto 8</td><td>Bayer</td><td>×4 = 256 px</td></tr>",
+   "<tr><td>Pantalla de Game Boy (160 px de ancho)</td><td>40</td><td>Game Boy</td><td>Bayer</td><td>×4 = 160 px</td></tr>",
+   "<tr><td>Sprite grueso</td><td>32</td><td>Auto 8 o PICO-8</td><td>Ninguno</td><td>×4 (×8 con Pro)</td></tr></table>",
+   "<p>Pruébalos directamente: <a href=\"{{L}}/app?width=64&amp;palette=auto8&amp;dither=bayer&amp;scale=4\">imagen del tamaño de NES con 8 colores automáticos</a> (gratis), <a href=\"{{L}}/app?width=40&amp;palette=gameboy&amp;dither=bayer&amp;scale=4\">pantalla de Game Boy</a> (gratis), <a href=\"{{L}}/app?width=64&amp;palette=nes&amp;dither=bayer&amp;scale=4\">paleta de NES</a> (vista previa gratis, exportar requiere Pro).</p>",
+   "<h2>Prepara antes la foto</h2>",
+   "<ul>",
+   "<li><b>Sube el contraste y la saturación.</b> Las paletas pequeñas aplanan los tonos medios, así que empieza con una imagen más contundente de lo que crees necesario.</li>",
+   "<li><b>Simplifica el fondo.</b> Recorta ajustado al motivo o desenfoca el fondo de antemano; un fondo recargado se come tus pocos píxeles.</li>",
+   "<li><b>Las caras necesitan espacio.</b> Por debajo de unos 48 px de ancho una cara pierde los ojos. Mejor un encuadre más cerrado que un ancho menor.</li>",
+   "</ul>",
+   "<h2>Tramado: a la manera retro</h2>",
+   "<p>Los artistas de las máquinas antiguas simulaban tonos intermedios con patrones fijos y repetidos, que es justo lo que hace el tramado ordenado (Bayer). El ruido de aspecto aleatorio es una costumbre moderna. Usa Bayer en fotos con degradados suaves, como cielos y piel, y Ninguno en ilustraciones planas y logotipos. Floyd–Steinberg (Pro) da un resultado más suave y menos retro.</p>",
+   "<h2>Qué es gratis y qué necesita Pro</h2>",
+   "<p>Gratis: anchos de hasta 64 px, ampliación hasta ×4, las paletas Auto 8, PICO-8 y Game Boy, y tramado Bayer. Pro: anchos de hasta 256 px, las paletas NES, CGA y Endesga 32, una lista HEX propia y cualquier número de colores automáticos. La paleta NES se puede ver gratis en la vista previa, pero exportarla requiere Pro.</p>"
+  ],
+  "faq": [
+   [
+    "¿8 bits es lo mismo que 256 colores?",
+    "No. «Color de 8 bits» significa 256 colores por píxel en el lenguaje de las tarjetas gráficas. En las consolas, 8 bits describe el procesador, y las máquinas mostraban muchos menos colores a la vez."
+   ],
+   [
+    "¿Qué paleta parece más de 8 bits?",
+    "La de NES para el aspecto de consola, Game Boy para el verde de la portátil, PICO-8 para el estilo vivo de 16 colores de una consola de fantasía. Auto 8 crea la paleta a partir de tu imagen y da los colores más fieles."
+   ],
+   [
+    "¿Qué ancho debe tener una imagen a pantalla completa?",
+    "64 px con ×4 dan 256 px, el ancho de una pantalla de NES. 40 px con ×4 dan 160 px, el ancho de una pantalla de Game Boy."
+   ],
+   [
+    "¿Por qué mi foto se ve borrosa y sucia?",
+    "Normalmente el ancho es demasiado pequeño para el detalle o la paleta demasiado pequeña para la foto. Sube primero el contraste, luego el ancho y después prueba el tramado Bayer."
+   ]
+  ],
+  "rel": [
+   "image-to-pixel-art",
+   "photo-to-cross-stitch-pixel-pattern",
+   "photo-to-pixel-art-minecraft"
+  ],
+  "cta": "Crear una imagen de 8 bits",
+  "preset": "width=64&palette=auto8&dither=bayer&scale=4"
  }
 };

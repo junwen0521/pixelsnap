@@ -66,7 +66,7 @@ export default {
   "body": [
    "<h2>Passo 1: escolha o tamanho em pontos</h2>",
    "<p>Ajuste a <b>Largura em pixels</b> para o número de pontos na horizontal; a altura segue o formato da foto. O tamanho final depende da contagem do tecido (pontos por polegada): tamanho em polegadas = pontos ÷ contagem, e multiplicando por 2,54 você obtém centímetros. Se você borda sobre dois fios do tecido em linho ou tecido de trama regular, divida antes a contagem por dois (linho de 28 fios bordado sobre dois fios equivale a 14 pontos por polegada).</p>",
-   "<table class=\"cmp\"><tr><th>Pontos de largura</th><th>Tecido 11</th><th>Tecido 14</th><th>Tecido 18</th></tr>",
+   "<table class=\"cmp\"><tr><th>Pontos de largura</th><th>Etamine 11</th><th>Etamine 14</th><th>Etamine 18</th></tr>",
    "<tr><td>32</td><td>7,4 cm</td><td>5,8 cm</td><td>4,5 cm</td></tr>",
    "<tr><td>48</td><td>11,1 cm</td><td>8,7 cm</td><td>6,8 cm</td></tr>",
    "<tr><td>64 (limite grátis)</td><td>14,8 cm</td><td>11,6 cm</td><td>9,0 cm</td></tr>",
@@ -74,7 +74,7 @@ export default {
    "<tr><td>150 (Pro)</td><td>34,6 cm</td><td>27,2 cm</td><td>21,2 cm</td></tr></table>",
    "<p>Deixe alguns centímetros de tecido de sobra em cada lado para a moldura.</p>",
    "<h2>Passo 2: limite as cores de linha</h2>",
-   "<p>Cada cor é mais um novelo para comprar, separar e passar na agulha. O Auto 8 dá oito cores de graça; o Pro escolhe automaticamente de 2 a 64. Como regra prática, de 8 a 12 cores bastam para um retrato e 16 ou mais para uma paisagem. Menos cores deixam o gráfico mais barato e fácil de bordar, mas também mais chapado.</p>",
+   "<p>Cada cor é mais uma meada para comprar, separar e passar na agulha. O Auto 8 dá oito cores de graça; o Pro escolhe automaticamente de 2 a 64. Como regra prática, de 8 a 12 cores bastam para um retrato e 16 ou mais para uma paisagem. Menos cores deixam o gráfico mais barato e fácil de bordar, mas também mais chapado.</p>",
    "<h2>Passo 3: desligue o dithering</h2>",
    "<p>O dithering mistura duas cores em pixels alternados para imitar uma terceira. No gráfico, isso vira pontos isolados de linhas diferentes, o chamado confete, que são lentos de bordar e ficam bagunçados no tecido. Deixe o dithering em <b>Nenhum</b> para que as cores formem áreas sólidas.</p>",
    "<h2>Passo 4: prepare a foto</h2>",
@@ -90,11 +90,11 @@ export default {
   "faq": [
    [
     "Quantos pontos um retrato precisa ter?",
-    "De 60 a 80 de largura, no mínimo, se você quer olhos e boca reconhecíveis. Em tecido 14, 70 pontos dão cerca de 12,7 cm. Rostos de desenho simples aceitam menos."
+    "De 60 a 80 de largura, no mínimo, se você quer olhos e boca reconhecíveis. A versão grátis chega a 64; de 65 a 80 exige o Pro. Em etamine 14, 70 pontos dão cerca de 12,7 cm. Rostos de desenho simples aceitam menos."
    ],
    [
     "Quantas cores de linha devo usar?",
-    "De oito a doze na maioria dos retratos, e dezesseis ou mais em paisagens com degradê de céu. Cada cor extra é outro novelo e mais trocas de linha."
+    "De oito a doze na maioria dos retratos, e dezesseis ou mais em paisagens com degradê de céu. Cada cor extra é outra meada e mais trocas de linha."
    ],
    [
     "O PixelSnap me dá os números de linha DMC?",
@@ -163,5 +163,109 @@ export default {
   ],
   "cta": "Planejar uma construção",
   "preset": "width=48&palette=auto8&dither=none&scale=4"
+ },
+ "photo-to-perler-bead-pattern": {
+  "t": "Foto para molde de Hama Beads e Perler: placa e cores",
+  "d": "Transforme uma foto em um molde de miçangas de fusão que caiba nas suas placas: escolha 29 miçangas ou um múltiplo, limite as cores ao seu estoque e evite o dithering.",
+  "h": "Da foto ao molde de Hama Beads e Perler: tamanho da placa e cores",
+  "lead": "Um molde de miçangas é uma imagem em pixels em que cada pixel é uma miçanga em um pino. Assim a pergunta do tamanho fica concreta: quantos pinos de largura, em quantas placas. O PixelSnap reduz a foto exatamente a essa grade e limita o número de cores; contar as miçangas e passar o ferro fica por sua conta.",
+  "body": [
+   "<h2>Comece pela placa</h2>",
+   "<p>A placa quadrada grande mais comum para miçangas padrão de 5 mm (Perler e Hama Midi) tem 29 × 29 pinos. Confira a sua e ajuste a <b>Largura em pixels</b> para o número de pinos na largura. As placas podem ser unidas com conectores, então uma imagem maior é um múltiplo de uma placa. Cada miçanga tem 5 mm, por isso a largura final é o número de miçangas vezes 5 mm. <a href=\"{{L}}/app?width=29&amp;palette=auto8&amp;dither=none&amp;scale=4\">Com esta predefinição</a> você já começa com 29 miçangas de largura.</p>",
+   "<table class=\"cmp\"><tr><th>Disposição</th><th>Miçangas de largura</th><th>Largura final</th><th>Ferramenta</th></tr>",
+   "<tr><td>1 placa</td><td>29</td><td>cerca de 14,5 cm</td><td>Grátis</td></tr>",
+   "<tr><td>2 placas lado a lado</td><td>58</td><td>cerca de 29 cm</td><td>Grátis (até 64)</td></tr>",
+   "<tr><td>3 placas lado a lado</td><td>87</td><td>cerca de 43,5 cm</td><td>Pro (acima de 64)</td></tr></table>",
+   "<p>A altura segue a proporção da foto. Se você quer um quadrado, corte a foto em formato quadrado antes de converter. Com várias placas, divida a imagem pronta a cada 29 miçangas nas duas direções e monte uma placa de cada vez.</p>",
+   "<h2>Limite as cores ao seu estoque de miçangas</h2>",
+   "<p>Os kits de miçangas vêm com uma gama de cores fixa. Converta com <b>Auto 8</b> se o desenho for simples, ou use a quantidade automática de cores do Pro (de 2 a 64) para igualar o número de cores que você tem. Menos cores também significa menos tempo separando. O PixelSnap não conhece marcas de miçangas nem nomes de cores: cada cor do resultado você associa, a olho, à miçanga mais parecida.</p>",
+   "<h2>Sem dithering</h2>",
+   "<p>Miçangas soltas de duas cores alternadas parecem manchas depois de passadas a ferro. Deixe o dithering em <b>Nenhum</b> e deixe as cores formarem áreas contínuas, que também são mais fáceis de encaixar.</p>",
+   "<h2>Desenhe para miçangas, não para fotos</h2>",
+   "<ul>",
+   "<li><b>Um detalhe ocupa pelo menos uma miçanga.</b> Um olho é uma única miçanga, então escolha motivos simples e de alto contraste.</li>",
+   "<li><b>Pixels transparentes ficam vazios.</b> Se o seu PNG tem fundo transparente, os pinos dessa área ficam livres. A opção Contorno acrescenta uma borda escura de um pixel em volta do motivo, o que ajuda a destacá-lo.</li>",
+   "<li><b>Miçangas são redondas.</b> Diagonais viram escadinhas, então evite diagonais finas.</li>",
+   "<li><b>Contraste primeiro.</b> Aumente o contraste da foto antes de converter; miçangas são cores chapadas e opacas, e parecem mais escuras depois de fundidas.</li>",
+   "</ul>",
+   "<h2>Da imagem às miçangas</h2>",
+   "<p>Exporte com ampliação ×4 ou maior e imprima, ou deixe no tablet. Trace uma linha a cada dez miçangas na impressão para não se perder. Coloque as miçangas cor por cor. Na hora de passar o ferro, use o papel e a temperatura que o fabricante das miçangas recomenda. O PixelSnap não desenha uma grade numerada nem conta as miçangas de cada cor.</p>"
+  ],
+  "faq": [
+   [
+    "Qual é o tamanho de uma placa Perler ou Hama?",
+    "A placa quadrada grande mais comum tem 29 × 29 pinos. Placas pequenas e redondas são diferentes, então confira a sua antes de escolher a largura."
+   ],
+   [
+    "Quantas cores devo usar?",
+    "Quantas você tiver em miçangas. Com oito cores já sai um retrato claro; menos, se quiser separar menos."
+   ],
+   [
+    "O PixelSnap diz quantas miçangas de cada cor preciso?",
+    "Não. Ele entrega a imagem reduzida em pixels. Conte cada cor no resultado ou use um contador de cores em um editor de imagens."
+   ],
+   [
+    "Posso fazer um molde maior que uma placa?",
+    "Pode. Use um múltiplo do tamanho da placa, como 58 miçangas para duas placas de largura, e una as placas com conectores."
+   ]
+  ],
+  "rel": [
+   "photo-to-cross-stitch-pixel-pattern",
+   "image-to-pixel-art"
+  ],
+  "cta": "Criar um molde de miçangas",
+  "preset": "width=29&palette=auto8&dither=none&scale=4"
+ },
+ "image-to-8-bit": {
+  "t": "Imagem em 8 bits: transforme uma foto em visual de console retrô",
+  "d": "Transforme uma foto em arte de 8 bits: o que o termo realmente significa, quais larguras e paletas dão o visual de NES ou Game Boy e quando o dithering ajuda.",
+  "h": "Imagem em 8 bits: o que significa e quais ajustes dão o visual",
+  "lead": "Quem pesquisa “8 bits” quer dizer três coisas diferentes: o visual dos jogos da era NES, uma paleta bem pequena ou simplesmente pixels grandes. Este guia separa as três, para você escolher os ajustes de propósito e não por tentativa e erro.",
+  "body": [
+   "<h2>A que “8 bits” realmente se refere</h2>",
+   "<p>O termo vem dos processadores dos consoles e computadores domésticos dos anos 1980, como NES, Master System e Game Boy, que tratavam os dados em blocos de oito bits. Ele não diz nada sobre cores. Na linguagem das placas de vídeo, “cor de 8 bits” significa 256 cores por pixel, o que é outra coisa. O que os consoles tinham em comum era uma paleta pequena e fixa e uma resolução baixa: o NES desenhava 256×240 pixels, o Game Boy 160×144 pixels em quatro tons de verde.</p>",
+   "<h2>Escolha uma largura que combine com uma tela real</h2>",
+   "<p>A imagem parece autêntica quando a largura divide exatamente a largura da tela do console e você exporta com a ampliação correspondente. Assim cada célula de origem equivale ao mesmo número de pixels de tela que na máquina original.</p>",
+   "<table class=\"cmp\"><tr><th>Visual</th><th>Largura</th><th>Paleta</th><th>Dithering</th><th>Exportação</th></tr>",
+   "<tr><td>Tela do NES (256 px de largura)</td><td>64</td><td>NES (Pro) ou Auto 8</td><td>Bayer</td><td>×4 = 256 px</td></tr>",
+   "<tr><td>Tela do Game Boy (160 px de largura)</td><td>40</td><td>Game Boy</td><td>Bayer</td><td>×4 = 160 px</td></tr>",
+   "<tr><td>Sprite grosso</td><td>32</td><td>Auto 8 ou PICO-8</td><td>Nenhum</td><td>×4 (×8 com Pro)</td></tr></table>",
+   "<p>Experimente direto: <a href=\"{{L}}/app?width=64&amp;palette=auto8&amp;dither=bayer&amp;scale=4\">imagem do tamanho do NES com 8 cores automáticas</a> (grátis), <a href=\"{{L}}/app?width=40&amp;palette=gameboy&amp;dither=bayer&amp;scale=4\">tela do Game Boy</a> (grátis), <a href=\"{{L}}/app?width=64&amp;palette=nes&amp;dither=bayer&amp;scale=4\">paleta do NES</a> (prévia grátis, exportar exige o Pro).</p>",
+   "<h2>Prepare a foto antes</h2>",
+   "<ul>",
+   "<li><b>Aumente o contraste e a saturação.</b> Paletas pequenas achatam os tons médios, então comece com uma imagem mais forte do que você acha necessário.</li>",
+   "<li><b>Simplifique o fundo.</b> Corte rente ao motivo ou desfoque o fundo antes; um fundo carregado devora os seus poucos pixels.</li>",
+   "<li><b>Rostos precisam de espaço.</b> Abaixo de uns 48 px de largura um rosto perde os olhos. Prefira um enquadramento mais fechado a uma largura menor.</li>",
+   "</ul>",
+   "<h2>Dithering: do jeito retrô</h2>",
+   "<p>Os artistas das máquinas antigas simulavam tons extras com padrões fixos e repetidos, que é exatamente o que faz o dithering ordenado (Bayer). Ruído de aspecto aleatório é um hábito moderno. Use Bayer em fotos com degradês suaves, como céu e pele, e Nenhum em ilustrações chapadas e logotipos. O Floyd–Steinberg (Pro) dá um resultado mais suave e menos retrô.</p>",
+   "<h2>O que é grátis e o que exige o Pro</h2>",
+   "<p>Grátis: larguras de até 64 px, ampliação até ×4, as paletas Auto 8, PICO-8 e Game Boy e dithering Bayer. Pro: larguras de até 256 px, as paletas NES, CGA e Endesga 32, uma lista HEX própria e qualquer quantidade de cores automáticas. A paleta NES pode ser vista de graça na prévia, mas exportá-la exige o Pro.</p>"
+  ],
+  "faq": [
+   [
+    "8 bits é o mesmo que 256 cores?",
+    "Não. “Cor de 8 bits” significa 256 cores por pixel na linguagem das placas de vídeo. Nos consoles, 8 bits descreve o processador, e as máquinas mostravam muito menos cores ao mesmo tempo."
+   ],
+   [
+    "Qual paleta parece mais 8 bits?",
+    "A do NES para o visual de console, o Game Boy para o verde do portátil, a PICO-8 para o visual vivo de 16 cores de um console de fantasia. A Auto 8 monta a paleta a partir da sua imagem e dá as cores mais fiéis."
+   ],
+   [
+    "Qual a largura de uma imagem em tela cheia?",
+    "64 px com ×4 dão 256 px, a largura de uma tela do NES. 40 px com ×4 dão 160 px, a largura de uma tela do Game Boy."
+   ],
+   [
+    "Por que minha foto fica borrada e suja?",
+    "Em geral a largura é pequena demais para o detalhe ou a paleta é pequena demais para a foto. Aumente primeiro o contraste, depois a largura e, por fim, experimente o dithering Bayer."
+   ]
+  ],
+  "rel": [
+   "image-to-pixel-art",
+   "photo-to-cross-stitch-pixel-pattern",
+   "photo-to-pixel-art-minecraft"
+  ],
+  "cta": "Criar uma imagem de 8 bits",
+  "preset": "width=64&palette=auto8&dither=bayer&scale=4"
  }
 };
