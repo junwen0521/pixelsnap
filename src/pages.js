@@ -330,30 +330,32 @@ function terms(o) {
 }
 
 // Japanese 「特定商取引法に基づく表記」 (Specified Commercial Transactions Act disclosure), Japanese only (/ja/tokushoho).
-// The operator is an individual: the address and phone number are disclosed without delay on request, as 消費者庁 guidance allows.
+// The operator is an individual: the address and phone number are disclosed by e-mail without delay on request, as 消費者庁 guidance allows.
+// TODO(pass): when PASS_ENABLED turns on (the one-time Pro pass is sold), this page must add the pass price (販売価格) and the pass refund rule (返品・キャンセル).
 function tokushoho(o) {
   const mail = '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>";
   const pricing = '<a href="/ja/pricing">料金ページ</a>';
-  const onRequest = "請求があった場合には遅滞なく開示いたします";
+  const onRequest = "上記メールアドレスにご請求いただければ、電子メールにて遅滞なく開示いたします";
   const row = (k, v) => "<tr><th scope=\"row\">" + k + "</th><td>" + v + "</td></tr>";
   const rows = [
     ["販売業者", "張俊文（Zhang Junwen）"],
     ["所在地", onRequest],
     ["電話番号", onRequest],
     ["メールアドレス", mail],
-    ["販売価格", "各商品の販売価格は" + pricing + "に米ドル（USD）で表示しています。<br>PixelSnap Pro（月額プラン）：US$4／月<br>PixelSnap Pro（年額プラン）：US$29／年<br>消費税などの税金が価格に含まれるか、別に加算されるかは、決済を行うPolarのチェックアウト画面に表示される金額をご確認ください。"],
+    ["販売価格", "各プランの料金は" + pricing + "に米ドル（USD）で表示しています。<br>PixelSnap Pro（月額プラン）：US$4／月<br>PixelSnap Pro（年額プラン）：US$29／年<br>表示価格には、消費税等の税金が含まれています（税込）。お支払い総額は、Polarのチェックアウト画面でご確認ください。<br>なお、米ドル建てのため、カード会社により海外事務手数料等がかかる場合があります。"],
     ["商品代金以外の必要料金", "上記の販売価格以外に、当方が請求する料金はありません。インターネット接続に必要な通信料はお客様のご負担となります。"],
-    ["支払方法", 'クレジットカード（販売者（Merchant of Record）である<a href="https://polar.sh" rel="noopener">Polar</a>（polar.sh）の決済画面でお支払いいただきます。カード情報はPolarが取り扱い、当サイトでは保持しません）'],
-    ["支払時期", "ご購入時にお支払いいただきます。月額プラン・年額プランは自動更新のサブスクリプションで、各更新時に同じ方法で請求されます。"],
-    ["役務の提供時期", "お支払い完了後、直ちにご利用いただけます。ライセンスキーは、Polarからお支払い時のメールアドレス宛てにメールで送信されます（通常1分以内）。キーはPolarのカスタマーポータルでも確認できます。"],
-    ["返品・キャンセル（返金）", "本サービスはデジタルコンテンツ（オンラインで提供するソフトウェア機能）のため、商品の返送はありません。返金については次のとおりです。初回購入から7日以内であれば、ご要望に応じて全額返金します。年額プランは、更新時の請求から7日以内も同様に全額返金の対象です。返金をご希望の場合は、お支払い時のメールアドレスから" + mail + "までご連絡ください。返金後、ライセンスキーは無効になります。"],
-    ["解約について", 'サブスクリプションは、Polarのカスタマーポータル（<a href="https://polar.sh/pixelsnap/portal" rel="noopener">polar.sh/pixelsnap/portal</a>）からいつでも解約できます。解約後も、お支払い済みの期間が終わるまではProをご利用いただけ、その後の請求はありません。'],
-    ["動作環境", "最新版のモダンブラウザ（Google Chrome、Microsoft Edge、Firefox、Safariなど）"],
+    ["支払方法", 'クレジットカード・デビットカード（Stripe Linkを含む。販売代行（Merchant of Record）である<a href="https://polar.sh" rel="noopener">Polar</a>（polar.sh）の決済画面でお支払いいただきます。カード情報はPolarが取り扱い、当サイトでは保持しません）'],
+    ["支払時期", "ご購入時にお支払いいただきます。月額プラン・年額プランは、お客様が解約されない限り自動的に更新される継続契約です。契約期間は月額プランが1か月、年額プランが1年で、更新ごとに同じ金額（月額US$4、年額US$29）が同じ支払方法で請求されます。最低契約期間はありません。"],
+    ["役務の提供時期", "お支払い完了後、直ちにご利用いただけます。ライセンスキーは、Polarからお支払い時のメールアドレス宛てに送信されます（通常1分以内）。キーはPolarのカスタマーポータルでも確認できます。"],
+    ["返品・キャンセル（返金）", "本サービスはオンラインで提供するサービスのため、返送する商品はありません。初回購入から7日以内の申請、および年額プランの更新時の請求から7日以内の申請は、全額返金します。返金をご希望の場合は、お支払い時のメールアドレスから" + mail + "までご連絡ください。返金後、ライセンスキーは無効になります。サービスが説明どおりに動作しない場合も、上記メールアドレスまでご連絡ください。"],
+    ["解約について", 'サブスクリプションは、Polarのカスタマーポータル（<a href="https://polar.sh/pixelsnap/portal" rel="noopener">polar.sh/pixelsnap/portal</a>）からいつでも解約できます。解約の申し出に期限や解約手数料はありません。解約後も、お支払い済みの期間が終わるまではProをご利用いただけ、その後の請求はありません。'],
+    ["動作環境", "最新版のウェブブラウザ（Google Chrome、Microsoft Edge、Firefox、Safariなど）"],
   ];
   return layout(o, "/tokushoho", "特定商取引法に基づく表記｜PixelSnap",
     "PixelSnap（PixelSnap Pro）の特定商取引法に基づく表記です。販売業者、販売価格、支払方法、役務の提供時期、返金・解約について記載しています。",
     '<article class="card prose"><h1>特定商取引法に基づく表記</h1>' +
     '<table class="cmp legal"><tbody>' + rows.map((r) => row(r[0], r[1])).join("") + "</tbody></table>" +
+    "<p><small>※所在地・電話番号については、上記メールアドレスにご請求いただければ、電子メールにて遅滞なく開示いたします。</small></p>" +
     "</article>");
 }
 
