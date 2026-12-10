@@ -62,7 +62,7 @@ export default {
   "t": "Foto zu Kreuzstich-Muster: Stichzahl, Farben und Endgröße",
   "d": "Mach aus einem Foto ein Kreuzstich-Muster in Pixeln: Stichzahl wählen, Garnfarben begrenzen, einzelne Streupunkte vermeiden und die Endgröße ausrechnen.",
   "h": "Vom Foto zum Kreuzstich-Muster: Stichzahl, Farben und Endgröße",
-  "lead": "In einem Kreuzstich-Muster ist jedes Kästchen ein Stich. Ein Muster ist also ein Pixelbild, dessen Pixel- und Farbanzahl du bewusst festlegst. PixelSnap erledigt die erste Hälfte dieser Arbeit in deinem Browser: Es verkleinert ein Foto auf das gewählte Stichraster und reduziert es auf wenige Farben. Ein Symbolmuster druckt es nicht, und Garnnummern wählt es auch nicht aus; wie es danach weitergeht, steht im letzten Abschnitt.",
+  "lead": "In einem Kreuzstich-Muster ist jedes Kästchen ein Stich. Ein Muster ist also ein Pixelbild, dessen Pixel- und Farbanzahl du bewusst festlegst. PixelSnap erledigt die erste Hälfte dieser Arbeit in deinem Browser: Es verkleinert ein Foto auf das gewählte Stichraster und reduziert es auf wenige Farben. Mit Pro exportiert es außerdem ein druckbares Muster als PDF, mit einem Symbol je Farbe und der Stichzahl jeder Farbe. Garnnummern einer Marke wählt es nicht aus; wie es danach weitergeht, steht im letzten Abschnitt.",
   "body": [
    "<h2>Schritt 1: Größe in Stichen festlegen</h2>",
    "<p>Stelle die <b>Pixelbreite</b> auf die Zahl der Stiche in der Breite ein; die Höhe ergibt sich aus der Form deines Fotos. Die Endgröße hängt von der Stoffzahl (Stiche pro Zoll) ab: Größe in Zoll = Stiche ÷ Stoffzahl, mal 2,54 ergibt Zentimeter. Stickst du auf Leinen oder Zählstoff über zwei Fäden, halbiere die Stoffzahl vorher (Leinen mit 28 Fäden über zwei Fäden entspricht 14 Stichen pro Zoll).</p>",
@@ -84,8 +84,8 @@ export default {
    "<li>Ersetze einen unruhigen Hintergrund vorher durch eine einfarbige Fläche oder weichzeichne ihn. Große einfarbige Flächen machen beim Sticken am meisten Freude.</li>",
    "<li>Gib einem Gesicht in einem Porträt mindestens 60 Stiche Breite, damit die Augen zwei Stiche breit sein können.</li>",
    "</ul>",
-   "<h2>Schritt 5: Was nach PixelSnap kommt</h2>",
-   "<p>Der Export ist ein PNG. Mit <b>Export-Vergrößerung ×1</b> entspricht jeder Bildpixel genau einem Stich. Das ist das Format, das die meisten Programme für Stickmuster als Eingabe erwarten: Sie machen aus jedem Pixel ein Symbol und ordnen Garne aus einer Markenliste zu. Alternativ exportierst du in ×4, druckst das Bild aus, zeichnest alle zehn Stiche eine Linie und liest die Farben ab. PixelSnap nummeriert keine DMC- oder Anchor-Garne, zählt keine Stiche pro Farbe und zeichnet keine Symbole; das erledigst du in der Mustersoftware. Konturen im Rückstich kommen zum Schluss von Hand dazu.</p>"
+   "<h2>Schritt 5: Muster drucken (Pro) oder das PNG woanders weiterverwenden</h2>",
+   "<p>Der kostenlose Export ist ein PNG. Mit <b>Export-Vergrößerung ×1</b> entspricht jeder Bildpixel genau einem Stich; das ist das Format, das die meisten Programme für Stickmuster als Eingabe erwarten. <b>Pro</b> bringt zusätzlich den Export <b>Kreuzstich-Muster (PDF)</b>: ein A4-PDF mit einer Farblegende (Symbol, HEX, RGB und Stichzahl je Farbe), der Endgröße auf 11-, 14- und 18-ct-Stoff und dem Muster in Seiten zu 30 × 45 Stichen, mit einer dicken Linie alle 10 Stiche und, ab mehr als einer Seite, einer Seitenübersicht. Ebenfalls in Pro: eine <b>Farbliste (CSV)</b> mit denselben Zahlen. Das Muster unterstützt bis zu 64 Farben und lässt transparente Pixel leer. Die Farben stehen als HEX- und RGB-Werte da: PixelSnap ordnet sie weder DMC- noch Anchor- noch anderen Garnnummern zu. Such die nächsten Töne selbst mit einer Farbkarte oder in einer Mustersoftware, die das kann. Konturen im Rückstich kommen zum Schluss von Hand dazu.</p>"
   ],
   "faq": [
    [
@@ -98,7 +98,7 @@ export default {
    ],
    [
     "Liefert PixelSnap mir DMC-Garnnummern?",
-    "Nein. Es reduziert das Bild auf eine Palette und gibt dir das Pixelbild. Die Zuordnung der Farben zu einer Garnmarke erfolgt in Mustersoftware oder mit einer Farbkarte."
+    "Nein. Das Muster-PDF in Pro listet jede Farbe mit Symbol, HEX- und RGB-Wert und Stichzahl auf, aber PixelSnap ordnet Farben keinen DMC-, Anchor- oder anderen Garnnummern zu. Das erledigst du mit einer Farbkarte oder in einer Mustersoftware."
    ],
    [
     "Funktioniert die Methode auch für andere Pixel-für-Pixel-Pläne?",
@@ -168,7 +168,7 @@ export default {
   "t": "Foto zu Bügelperlen-Vorlage: Steckplatte und Farben",
   "d": "Verwandle ein Foto in eine Bügelperlen-Vorlage für deine Steckplatten: 29 Perlen oder ein Vielfaches wählen, Farben auf deinen Vorrat begrenzen, ohne Dithering.",
   "h": "Vom Foto zur Bügelperlen-Vorlage (Perler, Hama): Steckplatte und Farben",
-  "lead": "Eine Bügelperlen-Vorlage ist ein Pixelbild, in dem jedes Pixel eine Perle auf einem Stift ist. Damit wird die Größenfrage greifbar: Wie viele Stifte breit, auf wie vielen Platten? PixelSnap verkleinert ein Foto auf genau dieses Raster und begrenzt die Farbanzahl. Perlen zählen, stecken und bügeln musst du selbst.",
+  "lead": "Eine Bügelperlen-Vorlage ist ein Pixelbild, in dem jedes Pixel eine Perle auf einem Stift ist. Damit wird die Größenfrage greifbar: Wie viele Stifte breit, auf wie vielen Platten? PixelSnap verkleinert ein Foto auf genau dieses Raster und begrenzt die Farbanzahl; mit Pro exportiert es außerdem eine druckbare Vorlage mit einem Symbol je Farbe und der Perlenzahl jeder 29×29-Platte. Perlen stecken und bügeln musst du selbst.",
   "body": [
    "<h2>Von der Steckplatte ausgehen</h2>",
    "<p>Die verbreitete große quadratische Steckplatte für Standard-Bügelperlen mit 5 mm (Perler und Hama Midi) hat 29 × 29 Stifte. Prüfe deine eigene Platte und stelle die <b>Pixelbreite</b> auf die Zahl der Stifte in der Breite ein. Platten lassen sich mit Verbindern zusammenstecken, ein größeres Bild ist also ein Vielfaches einer Platte. Eine Perle ist 5 mm breit, die fertige Breite ist daher die Perlenzahl mal 5 mm. <a href=\"{{L}}/app?width=29&amp;palette=auto8&amp;dither=none&amp;scale=4\">Mit dieser Voreinstellung</a> startest du direkt bei 29 Perlen Breite.</p>",
@@ -189,7 +189,7 @@ export default {
    "<li><b>Erst der Kontrast.</b> Erhöhe den Kontrast des Fotos vor dem Umwandeln; Perlen sind deckende, flache Farben und wirken verschmolzen dunkler.</li>",
    "</ul>",
    "<h2>Vom Bild zu den Perlen</h2>",
-   "<p>Exportiere mit Vergrößerung ×4 oder mehr und drucke das Bild aus, oder behalte es auf dem Tablet. Zeichne auf dem Ausdruck alle zehn Perlen eine Linie, damit du nicht den Faden verlierst. Stecke die Perlen Farbe für Farbe. Beim Bügeln nimmst du das Bügelpapier und die Temperatur, die der Hersteller der Perlen empfiehlt. PixelSnap zeichnet kein nummeriertes Raster und zählt keine Perlen pro Farbe.</p>"
+   "<p>Mit Pro exportierst du eine <b>Perlenvorlage (PDF)</b>: ein A4-PDF mit einer Farblegende samt Perlenzahl je Farbe, einer Plattenübersicht und einer Seite pro 29×29-Platte, mit einem Symbol in jedem Feld, einer dicken Linie alle 10 Perlen und der Perlenzahl dieser Platte. Es unterstützt bis zu 64 Farben, lässt transparente Pixel leer und gibt die Farben als HEX- und RGB-Werte an, nicht als Nummern einer Perlenmarke. Im kostenlosen Tarif exportierst du das PNG mit Vergrößerung ×4 oder mehr und druckst es aus, oder behältst es auf dem Tablet, und zeichnest alle zehn Perlen selbst eine Linie. Stecke die Perlen Farbe für Farbe. Beim Bügeln nimmst du das Bügelpapier und die Temperatur, die der Hersteller der Perlen empfiehlt. PixelSnap ordnet die Farben weder Perler noch Hama noch einer anderen Perlenmarke zu.</p>"
   ],
   "faq": [
    [
@@ -202,7 +202,7 @@ export default {
    ],
    [
     "Sagt mir PixelSnap, wie viele Perlen jeder Farbe ich brauche?",
-    "Nein. Du bekommst das reduzierte Pixelbild. Zähle die Farben im Ergebnis, zum Beispiel mit einem Farbzähler in einem Bildeditor."
+    "Mit Pro ja: Die Perlenvorlage (PDF) nennt die Perlenzahl je Farbe für das ganze Bild und für jede Platte, und die Farbliste (CSV) enthält dieselben Summen. Im kostenlosen Tarif zählst du die Farben im Ergebnis, zum Beispiel mit einem Farbzähler in einem Bildeditor. Gezählt wird nach HEX-Farbe, nicht nach Perlenmarke."
    ],
    [
     "Kann ich eine Vorlage größer als eine Platte machen?",

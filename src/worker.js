@@ -137,6 +137,7 @@ async function remainingFor(env, subs) {
 
 const PRO_LIMITS = { maxWidth: 256, maxScale: 16 };
 // The free width limit applies to the OUTPUT WIDTH only (that is what every page says). maxHeight is a hard safety cap: a 1:8 portrait at 64 px wide still passes.
+const FORMATS = ["png", "svg", "indexed", "palette", "stitch", "bead", "csv"]; // PNG is free; every other export format is Pro (files are built in the browser, the server decides who may export)
 const FREE_LIMITS = { maxWidth: 64, maxScale: 4, maxHeight: 512 };
 const FREE_PALETTES = ["auto8", "pico8", "gameboy"];
 const sharedErr = () => json({ error: "license_shared", message: "This license key was used on too many browsers today." }, 403);
@@ -153,11 +154,12 @@ async function apiStatus(req, env) {
 async function apiExport(req, env) {
   let body; try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const width = Number(body.width) || 0, height = Number(body.height) || 0, scale = Number(body.scale) || 1, kind = String(body.kind || "single");
-  const palette = String(body.palette || "auto8"), dither = String(body.dither || "none");
+  const palette = String(body.palette || "auto8"), dither = String(body.dither || "none"), format = String(body.format || "png");
+  if (!FORMATS.includes(format)) return json({ error: "bad_format" }, 400);
   const frames = Math.max(1, Math.min(256, Number(body.frames) || 1));
   const lic = await getLicense(env, req.headers.get("x-license"), validDevice(req));
   if (lic && lic.shared) return sharedErr();
-  if (lic) return json({ ok: true, plan: "pro", remaining: null });
+  if (lic) return json({ ok: true, plan: "pro", remaining: null, format });
   const pro = [];
   if (width > FREE_LIMITS.maxWidth) pro.push("width");
   if (height > FREE_LIMITS.maxHeight) pro.push("height");
@@ -165,6 +167,7 @@ async function apiExport(req, env) {
   if (kind !== "single" || frames > 1) pro.push("spritesheet");
   if (!FREE_PALETTES.includes(palette)) pro.push("palette");
   if (dither === "floyd") pro.push("dither");
+  if (format !== "png") pro.push("format");
   // AI grid fix is free up to 64 px output (free competitors offer it; it is the hook, not the paywall)
   if (pro.length) {
     const why = [];
@@ -174,6 +177,7 @@ async function apiExport(req, env) {
     if (pro.includes("spritesheet")) why.push("sprite sheet batches are Pro");
     if (pro.includes("palette")) why.push("this palette is Pro");
     if (pro.includes("dither")) why.push("Floyd-Steinberg dithering is Pro");
+    if (pro.includes("format")) why.push("export formats other than PNG are Pro (" + format + ")");
     return json({ error: "pro_required", features: pro, message: "Pro needed: " + why.join("; ") + "." }, 402);
   }
   const subs = await subjectsFor(req, env);

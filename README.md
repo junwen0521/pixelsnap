@@ -17,9 +17,25 @@ Runs on Cloudflare Workers (free plan) + D1. Live: https://pixelsnap.wuyoung877.
 | Palettes | auto 8, PICO-8, Game Boy | all + custom HEX + auto 2–64 + unlimited |
 | Dithering | none, Bayer | + Floyd–Steinberg |
 | Sprite sheet batch ZIP (PNG + Aseprite JSON + Godot 4 .tres + Unity slice settings) | — | ✔ |
+| Export formats | PNG | + SVG, indexed PNG, palette files (.gpl/.hex/.pal), cross-stitch chart PDF, bead chart PDF, colour list CSV |
 
 Limits are enforced by `/api/export` (402 = Pro needed, 429 = daily limit, 403 = key shared on > 6 browsers today).
 The image work itself is client-side, so a technical user can bypass Pro in DevTools; at US$4 this is accepted (see review notes in the commit).
+
+## Pro export formats
+
+The format picker (`#format` in the tool) sends `format` to `/api/export`. `png` is free; `svg`, `indexed`, `palette`, `stitch`, `bead` and `csv` are Pro: a free request gets 402 (`features` contains `format`, the message names the format) **before** any free quota is consumed, an unknown name gets 400 `bad_format`, and a Pro key gets `{ok:true, plan:"pro", format}`. As with every other export the files themselves are built in the browser (images are never uploaded), so the server decides who may export; a determined user can bypass that in DevTools, as noted above.
+
+| Format | File | Notes |
+|---|---|---|
+| SVG | `pixelsnap.svg` | one `<path>` per colour made of 1×1-cell runs, `shape-rendering="crispEdges"`, viewBox = pixel size, width/height = pixel size × the chosen upscale; transparent pixels are left out |
+| Indexed PNG | `pixelsnap_indexed.png` | colour type 3, 8 bit, real pixel size (×1, the upscale is ignored), exact colour table (≤ 256 colours). Index 0 is transparent (tRNS) only when the image has transparent pixels. Not tested inside Aseprite itself, only with Pillow and a byte-level parser |
+| Palette files | `pixelsnap_palette.zip` | `.gpl` (GIMP/Aseprite/Krita), `.hex` (one HEX per line), `.pal` (JASC-PAL 0100, CRLF). A fixed palette (PICO-8, Game Boy, NES, Endesga 32, CGA, custom) lists all its colours in the original order; an automatic palette lists the colours in use |
+| Cross-stitch chart | `pixelsnap_cross-stitch_chart.pdf` | A4 PDF 1.4 written by hand (standard Helvetica, no embedded fonts): summary + legend (symbol, HEX, RGB, stitch count) + finished size for 11/14/18 ct, page map when there is more than one page, then the chart in 30×45-stitch pages with a heavy line every 10 stitches |
+| Bead chart | `pixelsnap_bead_chart.pdf` | same, one page per 29×29 board with bead counts for that board, total legend and a board map (row-column) |
+| Colour list | `pixelsnap_colours.csv` | symbol, hex, r, g, b, count, percent, plus a total row |
+
+Limits, stated honestly: charts support at most 64 colours (the symbol set), the indexed PNG and palette files at most 256; the non-PNG formats export one image at a time (not the sprite-sheet batch); PDF labels are English, Spanish, Portuguese or German (the PDF uses a Latin-1 standard font, so Japanese and Chinese visitors get English labels); transparent pixels are left blank in charts; colours are HEX/RGB only - **there is no DMC/Anchor thread matching and no Perler/Hama bead matching**; .ase/.aco/.aseprite files are not written. Symbols are assigned by descending colour count (ties by HEX), so the same image always gives the same chart.
 
 ## Payments — IMPORTANT
 
@@ -61,10 +77,11 @@ wrangler deploy
 
 ## Tests
 ```bash
-npm test                       # core (synthetic grids, determinism, sheet/.tres/JSON/zip) + API + webhooks + SEO (all languages) + i18n
+npm test                       # core (synthetic grids, determinism, sheet/.tres/JSON/zip) + formats (SVG/GPL/HEX/PAL/CSV/indexed PNG/PDF parsed back with python, PIL and poppler) + API + webhooks + SEO (all languages) + i18n
 npm run test:real              # real AI pixel art from github.com/KennethJAllen/proper-pixel-art (network + python3 Pillow)
 npx wrangler d1 execute pixelsnap-db --local --file=schema.sql && npx wrangler dev --local --port 8799 &
 IMG_DIR=<dir with demon.png bat.png ash.png> npm run test:ui    # headless Chrome, desktop + 390px mobile
+# local Pro run: node tests/dev-server.mjs seeds the in-memory key PS-DEVT-ESTK-EYAA-AAAA; PS_TEST_LICENSE=<key> turns on the Pro download checks (a key works on 6 browsers a day)
 ```
 The Godot 4 `.tres` output was verified by loading it in Godot 4.3 headless (3 frames, regions and FPS correct).
 

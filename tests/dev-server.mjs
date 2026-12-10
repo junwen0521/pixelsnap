@@ -13,6 +13,8 @@ let w = readFileSync(src + "worker.js", "utf8")
 const f = join(mkdtempSync(join(tmpdir(), "psv-")), "worker.mjs"); writeFileSync(f, w);
 const worker = (await import(pathToFileURL(f).href)).default;
 const db = new DatabaseSync(":memory:"); db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+// a Pro key that exists only in this in-memory database, so the browser test can exercise Pro exports locally (PS_TEST_LICENSE=PS-DEVT-ESTK-EYAA-AAAA)
+db.prepare("INSERT INTO licenses (key,plan,status,provider,external_id,expires_at,created_at) VALUES (?,?,?,?,?,NULL,?)").run("PS-DEVT-ESTK-EYAA-AAAA", "pro", "active", "manual", "dev-1", new Date().toISOString());
 const DB = { prepare(sql) { let args = []; const st = { bind(...a) { args = a; return st; }, async first() { return db.prepare(sql).get(...args) ?? null; }, async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; } }; return st; } };
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);

@@ -73,6 +73,28 @@ assert.equal((await call("/api/export", { method: "POST", body: JSON.stringify(f
 assert.equal((await call("/api/license/activate", { method: "POST", body: JSON.stringify({ key: "ps-test-aaaa-bbbb-cccc" }), headers: { "x-device": dev(1000) } })).j.ok, true, "lower-case key accepted");
 console.log("ok   PS- license, case-insensitive, 6 browsers/day limit");
 
+
+// export formats: PNG is free, every other format is Pro and is refused on the server without using the free quota
+{
+  const ip = "8.8.4.4", FM = ["svg", "indexed", "palette", "stitch", "bead", "csv"];
+  const dv = dev(7000), s0 = (await call("/api/status", { headers: { "x-device": dv } }, env, ip)).j.remaining;
+  for (const f of FM) {
+    const r = await exp({ ...free, format: f }, dv, ip);
+    assert.equal(r.s, 402, f); assert.deepEqual(r.j.features, ["format"], f); assert.match(r.j.message, new RegExp("export formats other than PNG are Pro \\(" + f + "\\)"), f);
+  }
+  assert.equal((await call("/api/status", { headers: { "x-device": dv } }, env, ip)).j.remaining, s0, "refused formats do not use the free quota");
+  const mixed = await exp({ ...free, format: "svg", width: 80, palette: "nes" }, dv, ip);
+  assert.equal(mixed.s, 402); assert.deepEqual(mixed.j.features.sort(), ["format", "palette", "width"]);
+  assert.equal((await exp({ ...free, format: "png" }, dv, ip)).s, 200, "explicit png is free");
+  assert.equal((await exp({ ...free }, dev(7001), ip)).s, 200, "no format = png (old clients)");
+  assert.equal((await exp({ ...free, format: "SVG" }, dev(7002), ip)).s, 400, "format names are exact");
+  assert.equal((await exp({ ...free, format: "gif" }, dev(7002), ip)).j.error, "bad_format");
+  assert.equal((await exp({ ...free, format: "../x" }, dev(7002), ip)).s, 400);
+  for (const [i, f] of ["png", ...FM].entries()) { const r = await call("/api/export", { method: "POST", body: JSON.stringify({ ...free, width: 200, scale: 8, format: f }), headers: { ...pk, "x-device": dev(1000 + (i % 6)) } }, env, "6.6.6.6"); assert.equal(r.s, 200, "Pro key exports " + f); assert.equal(r.j.plan, "pro"); assert.equal(r.j.format, f); }
+  assert.equal((await call("/api/export", { method: "POST", body: JSON.stringify({ ...free, format: "nope" }), headers: { ...pk, "x-device": dev(1000) } }, env, "6.6.6.6")).s, 400, "Pro key: unknown format still 400");
+}
+console.log("ok   export formats: free users get 402 (reason names the format, quota untouched), Pro key allowed, unknown format 400");
+
 // Polar license keys with a mocked Polar API
 const ORG = "11111111-2222-4333-8444-555555555555";
 const penv = { ...env, POLAR_ORGANIZATION_ID: ORG, POLAR_CHECKOUT_URL_MONTHLY: "https://buy.polar.sh/polar_cl_m", POLAR_CHECKOUT_URL_YEARLY: "https://buy.polar.sh/polar_cl_y", POLAR_PORTAL_URL: "https://polar.sh/pixelsnap/portal" };

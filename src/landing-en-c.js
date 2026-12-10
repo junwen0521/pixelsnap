@@ -29,7 +29,9 @@ export default {
     "<h2>5. Dither or not?</h2>",
     "<p>For sprites, almost always not. Dithering exists for gradients, and a 32 px sprite has too few pixels for a pattern to look intentional: it reads as noise. Keep dithering off, and try Bayer only on a large shaded area such as a cape.</p>",
     "<h2>6. Export size</h2>",
-    "<p><b>Export upscale</b> turns every pixel into an n×n block so the file stays crisp. Use ×1 when your engine scales sprites itself (the usual choice for a game: import at 1× and scale in the engine with nearest-neighbour filtering), and ×8 or higher for previews and store art (anything above ×4 is a Pro feature). Free exports go up to ×4, Pro up to ×16. For animations see <a href=\"/sprite-sheet-maker\">making a sprite sheet</a> and <a href=\"/godot-4-spriteframes-import\">importing it into Godot 4</a>.</p>"
+    "<p><b>Export upscale</b> turns every pixel into an n×n block so the file stays crisp. Use ×1 when your engine scales sprites itself (the usual choice for a game: import at 1× and scale in the engine with nearest-neighbour filtering), and ×8 or higher for previews and store art (anything above ×4 is a Pro feature). Free exports go up to ×4, Pro up to ×16. For animations see <a href=\"/sprite-sheet-maker\">making a sprite sheet</a> and <a href=\"/godot-4-spriteframes-import\">importing it into Godot 4</a>.</p>",
+    "<h2>7. Palette files, indexed PNG and SVG (Pro)</h2>",
+    "<p>Pro can also export the palette itself: a ZIP with <b>.gpl</b> (GIMP, Aseprite, Krita), <b>.hex</b> (one HEX per line) and <b>.pal</b> (JASC) files, so the next sprite you draw by hand uses exactly the same colours. For a fixed palette such as PICO-8 the files list all of its colours in the original order; with an automatic palette they list the colours in use. <b>Indexed PNG</b> saves the sprite at its real pixel size (×1, up to 256 colours) with an exact colour table, and index 0 is transparent when the sprite has transparent pixels; editors that read indexed PNGs, Aseprite among them, keep that palette. PixelSnap does not write .aseprite files. <b>SVG</b> gives a crisp vector copy, and <b>Colour list (CSV)</b> gives the pixel count of every colour. These formats work on one image at a time; the sprite sheet batch has its own ZIP.</p>"
    ],
    "faq": [
     [
@@ -119,7 +121,7 @@ export default {
    "t": "Photo to Cross-Stitch Pattern: Stitch Count, Colours, Size",
    "d": "Turn a photo into a cross-stitch pixel pattern: choose the stitch count, limit the thread colours, avoid confetti stitches and work out the finished size.",
    "h": "Photo to cross-stitch pattern: stitch count, colours and finished size",
-   "lead": "In a cross-stitch chart every square is one stitch, so a pattern is a pixel picture whose pixel count and colour count you choose on purpose. PixelSnap does that first half of the job in your browser: it shrinks a photo to the stitch grid you pick and reduces it to a handful of colours. It does not print a symbol chart or choose thread numbers; the last section explains what to do next.",
+   "lead": "In a cross-stitch chart every square is one stitch, so a pattern is a pixel picture whose pixel count and colour count you choose on purpose. PixelSnap does that first half of the job in your browser: it shrinks a photo to the stitch grid you pick and reduces it to a handful of colours. With Pro it can then export a printable chart PDF with a symbol for every colour and a stitch count per colour. It does not choose thread brand numbers; the last section explains what that means.",
    "body": [
     "<h2>Step 1: choose the size in stitches</h2>",
     "<p>Set <b>Pixel width</b> to the number of stitches across; the height follows the shape of your photo. The finished size depends on the fabric count (stitches per inch): size in inches = stitches ÷ count. Multiply by 2.54 for centimetres. If you stitch over two fabric threads on evenweave or linen, halve the fabric count first (28-count linen over two threads behaves like 14-count).</p>",
@@ -141,8 +143,8 @@ export default {
     "<li>Replace a busy background with a flat colour or blur it first. Large flat areas are the most satisfying part to stitch.</li>",
     "<li>For a portrait, give the face at least 60 stitches of width so the eyes can be two stitches wide.</li>",
     "</ul>",
-    "<h2>Step 5: what happens after PixelSnap</h2>",
-    "<p>The export is a PNG. With <b>Export upscale ×1</b> every image pixel is exactly one stitch, which is the form most chart-making software wants as input; those programs turn each pixel into a symbol and match thread colours from a brand list. Alternatively export at ×4, print it, draw a grid every ten stitches and read the colours off. PixelSnap does not number DMC or Anchor threads, count stitches per colour or draw symbols, so do those steps in your chart software. Backstitch outlines are added by hand afterwards.</p>"
+    "<h2>Step 5: print a chart (Pro) or take the PNG elsewhere</h2>",
+    "<p>The free export is a PNG. With <b>Export upscale ×1</b> every image pixel is exactly one stitch, which is the form most chart-making software wants as input. <b>Pro</b> adds a <b>Cross-stitch chart (PDF)</b> export: an A4 PDF with a colour legend (symbol, HEX, RGB and the number of stitches per colour), the finished size on 11, 14 and 18 count fabric, and the chart split into pages of 30 × 45 stitches with a heavy line every 10 stitches and a page map when there is more than one page. Pro also exports a <b>Colour list (CSV)</b> with the same counts. The chart supports up to 64 colours and leaves transparent pixels blank. Colours are given as HEX and RGB values: PixelSnap does not match them to DMC, Anchor or any other thread brand, so pick the nearest shades yourself from a shade card or in chart software that does brand matching. Backstitch outlines are added by hand afterwards.</p>"
    ],
    "faq": [
     [
@@ -155,7 +157,7 @@ export default {
     ],
     [
      "Can PixelSnap give me DMC thread numbers?",
-     "No. It reduces the picture to a palette and gives you the pixel image. Matching the colours to a thread brand happens in pattern software or by comparing against a shade card."
+     "No. The Pro chart PDF lists every colour as a HEX and RGB value with a symbol and a stitch count, but PixelSnap does not match colours to DMC, Anchor or any other thread numbers. Do that with a shade card or in pattern software."
     ],
     [
      "Does the same method work for bead patterns?",
@@ -177,7 +179,7 @@ export default {
    "t": "Photo to Perler Bead Pattern: Pegboard Size and Colours",
    "d": "Convert a photo to a fuse bead pattern that fits your pegboards: choose 29 or multiples of 29 beads, limit the colours to what you own and skip dithering.",
    "h": "Photo to Perler and Hama bead pattern: pegboard size and colours",
-   "lead": "A bead pattern is a pixel picture in which every pixel is one bead on a peg. That makes the size question concrete: how many pegs wide, on how many boards. PixelSnap shrinks a photo to exactly that grid and limits the number of colours; counting beads and ironing are up to you.",
+   "lead": "A bead pattern is a pixel picture in which every pixel is one bead on a peg. That makes the size question concrete: how many pegs wide, on how many boards. PixelSnap shrinks a photo to exactly that grid and limits the number of colours; with Pro it also exports a printable bead chart with a symbol per colour and bead counts for each 29 × 29 board. Placing the beads and ironing are up to you.",
    "body": [
     "<h2>Start from the pegboard</h2>",
     "<p>The common large square pegboard for standard 5 mm fuse beads (Perler and Hama Midi) has 29 × 29 pegs. Check your own board and set <b>Pixel width</b> to the number of pegs across. Boards can be joined with connectors, so a bigger picture is a multiple of one board. Beads are 5 mm across, so the finished width is the bead count times 5 mm.</p>",
@@ -198,7 +200,7 @@ export default {
     "<li><b>Contrast first.</b> Raise the contrast of the photo before converting; beads are opaque, flat colours and look darker when fused.</li>",
     "</ul>",
     "<h2>From picture to beads</h2>",
-    "<p>Export at ×4 or higher and print it, or keep it on a tablet. Draw a line every ten beads on the print so you do not lose your place. Place beads one colour at a time. When you iron, use the ironing paper and heat setting that the bead maker recommends. PixelSnap does not draw a numbered grid or count beads per colour.</p>"
+    "<p>Pro users can export a <b>Bead chart (PDF)</b>: an A4 PDF with a colour legend that gives the number of beads per colour, a map of the boards, and one page per 29 × 29 board with a symbol in every cell, a heavy line every 10 beads and the bead count for that board. It supports up to 64 colours, leaves transparent pixels empty and gives colours as HEX and RGB values, not as bead brand numbers. On the free plan, export the PNG at ×4 or higher and print it, or keep it on a tablet, and draw a line every ten beads yourself. Place beads one colour at a time. When you iron, use the ironing paper and heat setting that the bead maker recommends. PixelSnap does not match colours to Perler, Hama or any other bead brand.</p>"
    ],
    "faq": [
     [
@@ -211,7 +213,7 @@ export default {
     ],
     [
      "Does PixelSnap tell me how many beads of each colour I need?",
-     "No. It gives you the reduced pixel image. Count each colour on the result or with a colour counter in an image editor."
+     "With Pro, yes: the Bead chart (PDF) lists the number of beads per colour for the whole picture and for each board, and the Colour list (CSV) has the same totals. On the free plan, count each colour on the result or with a colour counter in an image editor. The counts are by HEX colour, not by bead brand."
     ],
     [
      "Can I make a pattern bigger than one board?",

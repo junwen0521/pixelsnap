@@ -62,7 +62,7 @@ export default {
   "t": "Foto a patrón de punto de cruz: puntadas, colores y tamaño",
   "d": "Convierte una foto en un patrón de punto de cruz en píxeles: elige el número de puntadas, limita los colores de hilo, evita los puntos sueltos y calcula el tamaño final.",
   "h": "De foto a patrón de punto de cruz: puntadas, colores y tamaño final",
-  "lead": "En un gráfico de punto de cruz cada cuadro es una puntada, así que el patrón es una imagen en píxeles cuyo número de píxeles y de colores eliges tú a propósito. PixelSnap hace la primera mitad del trabajo en tu navegador: reduce una foto a la cuadrícula de puntadas que indiques y la limita a unos pocos colores. No imprime un gráfico con símbolos ni elige los números de hilo; en la última sección explicamos cómo seguir.",
+  "lead": "En un gráfico de punto de cruz cada cuadro es una puntada, así que el patrón es una imagen en píxeles cuyo número de píxeles y de colores eliges tú a propósito. PixelSnap hace la primera mitad del trabajo en tu navegador: reduce una foto a la cuadrícula de puntadas que indiques y la limita a unos pocos colores. Con Pro, además, exporta un patrón imprimible en PDF con un símbolo por color y el número de puntadas de cada uno. No elige los números de hilo de ninguna marca; en la última sección explicamos cómo seguir.",
   "body": [
    "<h2>Paso 1: elige el tamaño en puntadas</h2>",
    "<p>Ajusta el <b>Ancho en píxeles</b> al número de puntadas de ancho; la altura sigue la forma de tu foto. El tamaño final depende del conteo de la tela (puntadas por pulgada): tamaño en pulgadas = puntadas ÷ conteo, y se multiplica por 2,54 para pasar a centímetros. Si bordas sobre dos hilos de la tela en lino o tela de tejido regular, divide antes el conteo entre dos (el lino de 28 hilos bordado sobre dos hilos equivale a 14 puntadas por pulgada).</p>",
@@ -84,8 +84,8 @@ export default {
    "<li>Sustituye un fondo recargado por un color liso o desenfócalo antes. Las zonas planas grandes son la parte más agradecida de bordar.</li>",
    "<li>En un retrato, dale a la cara al menos 60 puntadas de ancho para que los ojos puedan medir dos puntadas.</li>",
    "</ul>",
-   "<h2>Paso 5: qué hacer después de PixelSnap</h2>",
-   "<p>La exportación es un PNG. Con <b>Ampliación al exportar ×1</b>, cada píxel de la imagen equivale exactamente a una puntada, que es el formato que suelen pedir los programas para crear gráficos: convierten cada píxel en un símbolo y asignan los hilos de una lista de marcas. También puedes exportar a ×4, imprimirlo, trazar una cuadrícula cada diez puntadas y leer los colores. PixelSnap no numera hilos DMC ni Anchor, no cuenta las puntadas por color ni dibuja símbolos: eso se hace en el programa de patrones. El pespunte de contorno se añade a mano al final.</p>"
+   "<h2>Paso 5: imprime el patrón (Pro) o lleva el PNG a otro programa</h2>",
+   "<p>La exportación gratuita es un PNG. Con <b>Ampliación al exportar ×1</b>, cada píxel de la imagen equivale exactamente a una puntada, que es el formato que suelen pedir los programas para crear gráficos. <b>Pro</b> añade la exportación <b>Patrón de punto de cruz (PDF)</b>: un PDF A4 con una leyenda de colores (símbolo, HEX, RGB y número de puntadas de cada color), el tamaño final en tela de 11, 14 y 18 ct y el patrón dividido en páginas de 30 × 45 puntadas, con una línea gruesa cada 10 puntadas y un mapa de páginas cuando hay más de una. Pro también exporta una <b>Lista de colores (CSV)</b> con los mismos recuentos. El patrón admite hasta 64 colores y deja en blanco los píxeles transparentes. Los colores se dan como valores HEX y RGB: PixelSnap no los asocia a números de DMC, Anchor ni de ninguna otra marca de hilo, así que elige tú los tonos más cercanos con una carta de colores o en un programa de patrones que sí lo haga. El pespunte de contorno se añade a mano al final.</p>"
   ],
   "faq": [
    [
@@ -98,7 +98,7 @@ export default {
    ],
    [
     "¿PixelSnap me da los números de hilo DMC?",
-    "No. Reduce la imagen a una paleta y te entrega la imagen en píxeles. Asignar los colores a una marca de hilo se hace en un programa de patrones o con una carta de colores."
+    "No. El PDF del patrón Pro enumera cada color con símbolo, valor HEX y RGB y número de puntadas, pero PixelSnap no asigna los colores a números de DMC, Anchor ni de otra marca. Hazlo con una carta de colores o en un programa de patrones."
    ],
    [
     "¿Sirve el mismo método para otros planos píxel a píxel?",
@@ -168,7 +168,7 @@ export default {
   "t": "Foto a patrón de cuentas Hama y Perler: placa y colores",
   "d": "Convierte una foto en un patrón de cuentas para planchar que encaje en tus placas: elige 29 cuentas o un múltiplo, limita los colores a tu stock y evita el tramado.",
   "h": "De foto a patrón de cuentas Hama y Perler: tamaño de la placa y colores",
-  "lead": "Un patrón de cuentas es una imagen en píxeles en la que cada píxel es una cuenta en una clavija. Así la pregunta del tamaño se vuelve concreta: cuántas clavijas de ancho y en cuántas placas. PixelSnap reduce la foto a esa cuadrícula exacta y limita el número de colores; contar las cuentas y plancharlas depende de ti.",
+  "lead": "Un patrón de cuentas es una imagen en píxeles en la que cada píxel es una cuenta en una clavija. Así la pregunta del tamaño se vuelve concreta: cuántas clavijas de ancho y en cuántas placas. PixelSnap reduce la foto a esa cuadrícula exacta y limita el número de colores; con Pro, además, exporta un patrón de cuentas imprimible con un símbolo por color y el número de cuentas de cada placa de 29 × 29. Colocar las cuentas y plancharlas depende de ti.",
   "body": [
    "<h2>Parte de la placa</h2>",
    "<p>La placa cuadrada grande más habitual para cuentas estándar de 5 mm (Perler y Hama Midi) tiene 29 × 29 clavijas. Mira la tuya y ajusta el <b>Ancho en píxeles</b> al número de clavijas de ancho. Las placas se pueden unir con conectores, así que una imagen mayor es un múltiplo de una placa. Cada cuenta mide 5 mm, de modo que el ancho final es el número de cuentas por 5 mm. <a href=\"{{L}}/app?width=29&amp;palette=auto8&amp;dither=none&amp;scale=4\">Con este ajuste</a> empiezas directamente con 29 cuentas de ancho.</p>",
@@ -189,7 +189,7 @@ export default {
    "<li><b>Primero el contraste.</b> Sube el contraste de la foto antes de convertirla; las cuentas son colores planos y opacos, y al fundirse se ven más oscuras.</li>",
    "</ul>",
    "<h2>De la imagen a las cuentas</h2>",
-   "<p>Exporta con ampliación ×4 o más e imprímela, o déjala en una tableta. Traza una línea cada diez cuentas en la impresión para no perder el hilo. Coloca las cuentas color por color. Al planchar, usa el papel de planchado y la temperatura que recomiende el fabricante. PixelSnap no dibuja una cuadrícula numerada ni cuenta las cuentas de cada color.</p>"
+   "<p>Con Pro puedes exportar un <b>Patrón de cuentas (PDF)</b>: un PDF A4 con una leyenda de colores que indica el número de cuentas de cada color, un mapa de las placas y una página por placa de 29 × 29 con un símbolo en cada celda, una línea gruesa cada 10 cuentas y el recuento de cuentas de esa placa. Admite hasta 64 colores, deja vacíos los píxeles transparentes y da los colores como valores HEX y RGB, no como números de una marca de cuentas. En el plan gratuito, exporta el PNG con ampliación ×4 o más e imprímelo, o déjalo en una tableta, y traza tú mismo una línea cada diez cuentas. Coloca las cuentas color por color. Al planchar, usa el papel de planchado y la temperatura que recomiende el fabricante. PixelSnap no asocia los colores a Perler, Hama ni a ninguna otra marca de cuentas.</p>"
   ],
   "faq": [
    [
@@ -202,7 +202,7 @@ export default {
    ],
    [
     "¿PixelSnap me dice cuántas cuentas de cada color necesito?",
-    "No. Te da la imagen reducida en píxeles. Cuenta cada color en el resultado o con un contador de colores en un editor de imágenes."
+    "Con Pro, sí: el Patrón de cuentas (PDF) indica cuántas cuentas de cada color hay en toda la imagen y en cada placa, y la Lista de colores (CSV) tiene los mismos totales. En el plan gratuito, cuenta cada color en el resultado o con un contador de colores en un editor de imágenes. El recuento es por color HEX, no por marca de cuentas."
    ],
    [
     "¿Puedo hacer un patrón más grande que una placa?",

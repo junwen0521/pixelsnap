@@ -62,7 +62,7 @@ export default {
   "t": "Foto para gráfico de ponto cruz: pontos, cores e tamanho final",
   "d": "Transforme uma foto em um gráfico de ponto cruz em pixels: escolha o número de pontos, limite as cores de linha, evite pontos soltos e calcule o tamanho final.",
   "h": "De foto a gráfico de ponto cruz: pontos, cores e tamanho final",
-  "lead": "Em um gráfico de ponto cruz, cada quadradinho é um ponto, então o gráfico é uma imagem em pixels cujo número de pixels e de cores você escolhe de propósito. O PixelSnap faz a primeira metade do trabalho no seu navegador: reduz a foto à grade de pontos que você definir e a limita a poucas cores. Ele não gera um gráfico com símbolos nem escolhe números de linha; a última seção explica o que fazer depois.",
+  "lead": "Em um gráfico de ponto cruz, cada quadradinho é um ponto, então o gráfico é uma imagem em pixels cujo número de pixels e de cores você escolhe de propósito. O PixelSnap faz a primeira metade do trabalho no seu navegador: reduz a foto à grade de pontos que você definir e a limita a poucas cores. Com o Pro, ele ainda exporta um gráfico em PDF para imprimir, com um símbolo por cor e o número de pontos de cada uma. Ele não escolhe números de linha de nenhuma marca; a última seção explica o que fazer depois.",
   "body": [
    "<h2>Passo 1: escolha o tamanho em pontos</h2>",
    "<p>Ajuste a <b>Largura em pixels</b> para o número de pontos na horizontal; a altura segue o formato da foto. O tamanho final depende da contagem do tecido (pontos por polegada): tamanho em polegadas = pontos ÷ contagem, e multiplicando por 2,54 você obtém centímetros. Se você borda sobre dois fios do tecido em linho ou tecido de trama regular, divida antes a contagem por dois (linho de 28 fios bordado sobre dois fios equivale a 14 pontos por polegada).</p>",
@@ -84,8 +84,8 @@ export default {
    "<li>Troque um fundo poluído por uma cor lisa ou desfoque-o antes. As áreas chapadas grandes são a parte mais gostosa de bordar.</li>",
    "<li>Em um retrato, dê ao rosto pelo menos 60 pontos de largura para que os olhos possam ter dois pontos.</li>",
    "</ul>",
-   "<h2>Passo 5: o que fazer depois do PixelSnap</h2>",
-   "<p>A exportação é um PNG. Com <b>Ampliação ao exportar ×1</b>, cada pixel da imagem equivale exatamente a um ponto, que é o formato que a maioria dos programas de gráficos espera: eles transformam cada pixel em um símbolo e associam as linhas de uma lista de marcas. Você também pode exportar em ×4, imprimir, traçar uma grade a cada dez pontos e ler as cores. O PixelSnap não numera linhas DMC ou Anchor, não conta pontos por cor nem desenha símbolos: isso é feito no programa de gráficos. O contorno em ponto atrás (backstitch) é acrescentado à mão no fim.</p>"
+   "<h2>Passo 5: imprima o gráfico (Pro) ou leve o PNG para outro programa</h2>",
+   "<p>A exportação gratuita é um PNG. Com <b>Ampliação ao exportar ×1</b>, cada pixel da imagem equivale exatamente a um ponto, que é o formato que a maioria dos programas de gráficos espera. O <b>Pro</b> acrescenta a exportação <b>Gráfico de ponto cruz (PDF)</b>: um PDF A4 com uma legenda de cores (símbolo, HEX, RGB e número de pontos de cada cor), o tamanho final em tecido de 11, 14 e 18 ct e o gráfico dividido em páginas de 30 × 45 pontos, com uma linha grossa a cada 10 pontos e um mapa de páginas quando há mais de uma. O Pro também exporta uma <b>Lista de cores (CSV)</b> com as mesmas contagens. O gráfico aceita até 64 cores e deixa em branco os pixels transparentes. As cores aparecem como valores HEX e RGB: o PixelSnap não as associa a números DMC, Anchor nem de qualquer outra marca de linha, então escolha você mesmo os tons mais próximos com uma cartela de cores ou em um programa de gráficos que faça isso. O contorno em ponto atrás (backstitch) é acrescentado à mão no fim.</p>"
   ],
   "faq": [
    [
@@ -98,7 +98,7 @@ export default {
    ],
    [
     "O PixelSnap me dá os números de linha DMC?",
-    "Não. Ele reduz a imagem a uma paleta e entrega a imagem em pixels. Associar as cores a uma marca de linha é feito em um programa de gráficos ou com uma cartela de cores."
+    "Não. O PDF do gráfico Pro lista cada cor com símbolo, valores HEX e RGB e número de pontos, mas o PixelSnap não associa as cores a números DMC, Anchor nem de outra marca. Faça isso com uma cartela de cores ou em um programa de gráficos."
    ],
    [
     "O mesmo método serve para outros projetos pixel a pixel?",
@@ -168,7 +168,7 @@ export default {
   "t": "Foto para molde de Hama Beads e Perler: placa e cores",
   "d": "Transforme uma foto em um molde de miçangas de fusão que caiba nas suas placas: escolha 29 miçangas ou um múltiplo, limite as cores ao seu estoque e evite o dithering.",
   "h": "Da foto ao molde de Hama Beads e Perler: tamanho da placa e cores",
-  "lead": "Um molde de miçangas é uma imagem em pixels em que cada pixel é uma miçanga em um pino. Assim a pergunta do tamanho fica concreta: quantos pinos de largura, em quantas placas. O PixelSnap reduz a foto exatamente a essa grade e limita o número de cores; contar as miçangas e passar o ferro fica por sua conta.",
+  "lead": "Um molde de miçangas é uma imagem em pixels em que cada pixel é uma miçanga em um pino. Assim a pergunta do tamanho fica concreta: quantos pinos de largura, em quantas placas. O PixelSnap reduz a foto exatamente a essa grade e limita o número de cores; com o Pro, ele ainda exporta um molde imprimível com um símbolo por cor e o número de miçangas de cada placa de 29 × 29. Colocar as miçangas e passar o ferro fica por sua conta.",
   "body": [
    "<h2>Comece pela placa</h2>",
    "<p>A placa quadrada grande mais comum para miçangas padrão de 5 mm (Perler e Hama Midi) tem 29 × 29 pinos. Confira a sua e ajuste a <b>Largura em pixels</b> para o número de pinos na largura. As placas podem ser unidas com conectores, então uma imagem maior é um múltiplo de uma placa. Cada miçanga tem 5 mm, por isso a largura final é o número de miçangas vezes 5 mm. <a href=\"{{L}}/app?width=29&amp;palette=auto8&amp;dither=none&amp;scale=4\">Com esta predefinição</a> você já começa com 29 miçangas de largura.</p>",
@@ -189,7 +189,7 @@ export default {
    "<li><b>Contraste primeiro.</b> Aumente o contraste da foto antes de converter; miçangas são cores chapadas e opacas, e parecem mais escuras depois de fundidas.</li>",
    "</ul>",
    "<h2>Da imagem às miçangas</h2>",
-   "<p>Exporte com ampliação ×4 ou maior e imprima, ou deixe no tablet. Trace uma linha a cada dez miçangas na impressão para não se perder. Coloque as miçangas cor por cor. Na hora de passar o ferro, use o papel e a temperatura que o fabricante das miçangas recomenda. O PixelSnap não desenha uma grade numerada nem conta as miçangas de cada cor.</p>"
+   "<p>Com o Pro você exporta um <b>Molde de miçangas (PDF)</b>: um PDF A4 com uma legenda de cores que informa o número de miçangas de cada cor, um mapa das placas e uma página por placa de 29 × 29, com um símbolo em cada célula, uma linha grossa a cada 10 miçangas e a contagem de miçangas daquela placa. Aceita até 64 cores, deixa vazios os pixels transparentes e mostra as cores como valores HEX e RGB, não como números de uma marca de miçangas. No plano gratuito, exporte o PNG com ampliação ×4 ou maior e imprima, ou deixe no tablet, e trace você mesmo uma linha a cada dez miçangas. Coloque as miçangas cor por cor. Na hora de passar o ferro, use o papel e a temperatura que o fabricante das miçangas recomenda. O PixelSnap não associa as cores a Perler, Hama nem a qualquer outra marca de miçangas.</p>"
   ],
   "faq": [
    [
@@ -202,7 +202,7 @@ export default {
    ],
    [
     "O PixelSnap diz quantas miçangas de cada cor preciso?",
-    "Não. Ele entrega a imagem reduzida em pixels. Conte cada cor no resultado ou use um contador de cores em um editor de imagens."
+    "Com o Pro, sim: o Molde de miçangas (PDF) informa quantas miçangas de cada cor há na imagem inteira e em cada placa, e a Lista de cores (CSV) traz os mesmos totais. No plano gratuito, conte cada cor no resultado ou use um contador de cores em um editor de imagens. A contagem é por cor HEX, não por marca de miçangas."
    ],
    [
     "Posso fazer um molde maior que uma placa?",

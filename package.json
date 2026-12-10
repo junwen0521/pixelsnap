@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "test": "node tests/core.test.js && node tests/api.test.mjs && node tests/webhook.test.mjs && node tests/seo.test.mjs && node tests/i18n.test.mjs",
+    "test": "node tests/core.test.js && node tests/formats.test.mjs && node tests/api.test.mjs && node tests/webhook.test.mjs && node tests/seo.test.mjs && node tests/i18n.test.mjs",
     "test:real": "node tests/real-images.test.mjs",
     "test:ui": "node tests/ui.test.mjs"
   },

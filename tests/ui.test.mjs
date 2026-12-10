@@ -2,7 +2,7 @@
 // BASE_URL=http://127.0.0.1:8799 CHROME=/usr/bin/google-chrome IMG_DIR=/path/with/demon.png [PS_TEST_LICENSE=...] node tests/ui.test.mjs
 import puppeteer from "puppeteer-core";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, existsSync } from "node:fs";
+import { mkdtempSync, readdirSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os"; import { join } from "node:path"; import { execFileSync } from "node:child_process";
 import { GUIDES } from "../src/landing.js";
 import { renderPage } from "../src/pages.js";
@@ -80,8 +80,65 @@ if (process.env.PS_TEST_LICENSE) {
   await page.click("#export"); const z = await waitFile(dl2, /\.zip$/, 15000); assert.ok(z, "zip downloaded");
   const ls = execFileSync("python3", ["-c", "import zipfile,sys,json;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;j=json.loads(z.read('pixelsnap_sheet.json'));t=z.read('pixelsnap_sheet.tres').decode();print(sorted(z.namelist()),len(j['frames']),t.splitlines()[0])", z]).toString().trim();
   assert.match(ls, /IMPORT-UNITY\.txt.*pixelsnap_sheet\.json.*pixelsnap_sheet\.png.*pixelsnap_sheet\.tres.* 3 \[gd_resource type="SpriteFrames"/); console.log("ok   Pro: activate key, sprite sheet ZIP -> " + ls);
-  await page.click("#deact"); await ctx.close();
+  globalThis.__pro = { page, ctx, d: dl2 }; // 4b below reuses this activated browser (a key may be used on 6 browsers a day)
 } else console.log("skip Pro flow (no PS_TEST_LICENSE)");
+
+// 4b. Pro: every export format downloads and the files validate (only with a test key)
+if (process.env.PS_TEST_LICENSE) {
+  const { page, ctx, d } = globalThis.__pro;
+  await (await page.$("#file")).uploadFile(join(IMG, "demon.png")); await page.click("#gridfix");
+  await page.waitForFunction(() => document.getElementById("out").width > 0 && /Pixel grid found/.test(document.getElementById("gridinfo").textContent), { timeout: 10000 });
+  await page.select("#palette", "pico8"); await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await page.$eval("#fmtUp", (a) => a.hidden), true, "Pro users do not see the upgrade link");
+  const meta = await page.evaluate(() => { const c = document.getElementById("out"), x = c.getContext("2d").getImageData(0, 0, c.width, c.height); let s = ""; const u = x.data; for (let i = 0; i < u.length; i += 4096) s += String.fromCharCode.apply(null, u.subarray(i, i + 4096)); return { w: c.width, h: c.height, rgba: btoa(s) }; });
+  writeFileSync(join(d, "meta.json"), JSON.stringify({ ui: meta }));
+  const names = { svg: "pixelsnap.svg", indexed: "pixelsnap_indexed.png", palette: "pixelsnap_palette.zip", stitch: "pixelsnap_cross-stitch_chart.pdf", bead: "pixelsnap_bead_chart.pdf", csv: "pixelsnap_colours.csv" };
+  for (const [f, name] of Object.entries(names)) {
+    await page.select("#format", f); await new Promise((r) => setTimeout(r, 200)); await page.click("#export");
+    assert.ok(await waitFile(d, new RegExp("^" + name.replace(/\./g, "\\.") + "$"), 15000), f + " downloaded as " + name);
+    await page.waitForFunction(() => /Exported/.test(document.getElementById("msg").textContent), { timeout: 10000 }); await page.evaluate(() => { document.getElementById("msg").textContent = ""; });
+  }
+  const py = String.raw`
+import json, sys, re, csv, zipfile, subprocess, base64, xml.etree.ElementTree as ET
+from PIL import Image
+d = sys.argv[1]; m = json.load(open(d + "/meta.json"))["ui"]; w, h = m["w"], m["h"]
+raw = base64.b64decode(m["rgba"]); px = {(i % w, i // w): tuple(raw[i*4:i*4+4]) for i in range(w*h)}
+opaque = {k: v[:3] for k, v in px.items() if v[3] >= 128}
+root = ET.parse(d + "/pixelsnap.svg").getroot(); assert root.get("viewBox") == f"0 0 {w} {h}"
+got = {}
+for p in root.iter("{http://www.w3.org/2000/svg}path"):
+    f = p.get("fill"); rgb = tuple(int(f[i:i+2], 16) for i in (1, 3, 5)); t = re.findall(r"[Mhvz]|-?\d+", p.get("d")); i = 0
+    while i < len(t):
+        x, y = int(t[i+1]), int(t[i+2]); i += 3; wd = ht = None
+        while i < len(t) and t[i] != "M":
+            if t[i] == "h": wd = abs(int(t[i+1])) if wd is None else wd; i += 2
+            elif t[i] == "v": ht = int(t[i+1]) if ht is None else ht; i += 2
+            else: i += 1
+        for yy in range(y, y + ht):
+            for xx in range(x, x + wd): got[(xx, yy)] = rgb
+assert got == opaque, "svg differs from the preview"
+im = Image.open(d + "/pixelsnap_indexed.png"); assert im.mode == "P" and im.size == (w, h), (im.mode, im.size)
+rgba = im.convert("RGBA")
+for k, v in px.items():
+    r = rgba.getpixel(k)
+    assert (r[:3] == v[:3] and r[3] == 255) if v[3] >= 128 else r[3] == 0, k
+z = zipfile.ZipFile(d + "/pixelsnap_palette.zip"); assert z.testzip() is None and sorted(z.namelist()) == ["pixelsnap_palette.gpl", "pixelsnap_palette.hex", "pixelsnap_palette.pal"], z.namelist()
+hexes = z.read("pixelsnap_palette.hex").decode().split(); assert len(hexes) == 16 and hexes[0] == "000000", "pico-8 palette keeps its 16 colours in order: " + str(hexes)
+assert z.read("pixelsnap_palette.gpl").decode().startswith("GIMP Palette") and z.read("pixelsnap_palette.pal").decode().startswith("JASC-PAL")
+rows = list(csv.DictReader(open(d + "/pixelsnap_colours.csv", newline=""))); assert int(rows[-1]["count"]) == len(opaque) and rows[-1]["symbol"] == "total"
+for f, word in (("pixelsnap_cross-stitch_chart.pdf", "stitches in total"), ("pixelsnap_bead_chart.pdf", "beads in total")):
+    info = subprocess.run(["pdfinfo", d + "/" + f], capture_output=True, text=True).stdout; assert int(re.search(r"Pages:\s+(\d+)", info).group(1)) >= 2, info
+    txt = subprocess.run(["pdftotext", "-layout", d + "/" + f, "-"], capture_output=True, text=True).stdout; assert f"{len(opaque)} {word}" in txt, word
+print("downloads-ok", w, h, len(opaque))
+`;
+  let out; try { out = execFileSync("python3", ["-c", py, d]).toString().trim(); } catch (e) { throw new Error("download validation: " + e.stderr.toString().slice(-600)); } assert.match(out, /downloads-ok/);
+  // one image only for the non-PNG formats
+  await (await page.$("#file")).uploadFile(join(IMG, "demon.png"), join(IMG, "bat.png"));
+  await page.waitForFunction(() => !document.getElementById("sheetOpts").hidden); await page.select("#format", "svg"); await page.click("#export");
+  await page.waitForFunction(() => /single image/.test(document.getElementById("msg").textContent), { timeout: 5000 });
+  await page.click("#deact"); await ctx.close();
+  console.log("ok   Pro: SVG, indexed PNG, palette ZIP, stitch + bead PDF and colour CSV download and validate against the preview (" + out + ")");
+}
 // 5. language auto-detect for every language, language menu, localized tool end to end
 for (const [lang, want] of [["ja", "/ja"], ["es-MX", "/es"], ["pt-BR", "/pt-br"], ["de-AT", "/de"], ["zh-TW", "/zh-tw"], ["fr-FR", "/"]]) {
   const { page, ctx } = await open("/", { lang }); assert.equal(new URL(page.url()).pathname, want, "auto-detect " + lang); await ctx.close();
@@ -218,6 +275,46 @@ if (!process.env.SKIP_PHONES) {
   c = await open("/image-to-8-bit", { lang: "en-US" });
   assert.match(await c.page.$eval(".ctabox small", (e) => e.textContent), /Free in your browser/); await c.ctx.close();
   console.log("ok   reset time in local time zone (Asia/Taipei, America/Los_Angeles); Pro-preset CTA label");
+}
+
+// 11. export formats: free users see what they would get (localized) and are refused on the server without using quota
+{
+  const L = [["", /Export format/, /Included with Pro/, /Your image would give/, /Export SVG/], ["ja", /書き出し形式/, /Proに含まれます/, /この画像の場合/, /SVGを書き出し/], ["es", /Formato de exportación/, /Incluido en Pro/, /Con tu imagen obtendrías/, /Exportar SVG/], ["pt-br", /Formato de exportação/, /Incluído no Pro/, /Com a sua imagem/, /Exportar SVG/], ["de", /Exportformat/, /In Pro enthalten/, /Mit deinem Bild bekämst du/, /SVG exportieren/], ["zh-tw", /匯出格式/, /Pro 專屬功能/, /你的圖片會得到/, /匯出 SVG/]];
+  for (const [pre, labelRe, upRe, previewRe, btnRe] of L) {
+    const base = pre ? "/" + pre : "";
+    const { page, ctx } = await open(base + "/app", { mobile: true, lang: "en-US" });
+    await page.waitForFunction(() => /\d/.test(document.getElementById("plan").textContent) && !/Loading|讀取|読み込|Cargando|Carregando|Lade/.test(document.getElementById("plan").textContent));
+    assert.match(await page.$eval('label:has(#format)', (e) => e.textContent), labelRe, pre + " format label");
+    const opts = await page.$$eval("#format option", (os) => os.map((o) => [o.value, o.textContent, o.getAttribute("data-desc")]));
+    assert.deepEqual(opts.map((o) => o[0]), ["png", "svg", "indexed", "palette", "stitch", "bead", "csv"], pre + " formats");
+    assert.equal(new Set(opts.map((o) => o[1])).size, 7, pre + " distinct option labels"); for (const o of opts) assert.ok(o[2] && o[2].length > 15 && !/undefined|\{|\[object/.test(o[1] + o[2]), pre + " option text " + o[0]);
+    if (pre) { const en = L[0] && opts; void en; }
+    await (await page.$("#file")).uploadFile(join(IMG, "demon.png")); await page.click("#gridfix");
+    await page.waitForFunction(() => document.getElementById("out").width > 0 && /\d/.test(document.getElementById("gridinfo").textContent), { timeout: 10000 });
+    assert.equal(await page.$eval("#fmtUp", (a) => a.hidden), true, "no upgrade link while PNG is selected");
+    const left = () => page.$eval("#plan", (e) => (e.textContent.match(/\d+/) || [""])[0]);
+    const before = await left();
+    for (const f of ["svg", "indexed", "palette", "stitch", "bead", "csv"]) {
+      await page.select("#format", f); await new Promise((r) => setTimeout(r, 150));
+      const hint = await page.$eval("#fmtHint", (e) => e.textContent); assert.match(hint, previewRe, pre + " " + f + " preview: " + hint); assert.ok(hint.length > 30, pre + " " + f + " description shown");
+      assert.equal(await page.$eval("#fmtUp", (a) => a.hidden), false, "upgrade link shown for " + f);
+      assert.match(await page.$eval("#fmtUp", (a) => a.textContent), upRe, pre + " upgrade link text");
+      assert.equal(await page.$eval("#fmtUp", (a) => a.getAttribute("href")), base + "/pricing", pre + " upgrade link goes to localized pricing");
+      if (f === "svg") assert.match(await page.$eval("#export", (e) => e.textContent), btnRe, pre + " button label");
+    }
+    for (const f of ["svg", "stitch", "csv"]) {
+      await page.select("#format", f); await page.click("#export");
+      await page.waitForFunction(() => document.querySelector("#msg a"), { timeout: 10000 });
+      assert.equal(await page.$eval("#msg a", (a) => a.getAttribute("href")), base + "/pricing", pre + " " + f + " refusal links to pricing");
+      assert.ok(!(await page.$eval("#msg", (e) => e.textContent)).includes("undefined"));
+      await page.evaluate(() => { document.getElementById("msg").textContent = ""; });
+    }
+    await new Promise((r) => setTimeout(r, 400)); await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForFunction(() => /\d/.test(document.getElementById("plan").textContent));
+    assert.equal(await left(), before, pre + " refused format exports do not use the free daily quota");
+    await ctx.close();
+  }
+  console.log("ok   export formats (6 locales): select + localized descriptions + live preview + upgrade link to localized pricing; free users refused on the server, quota untouched");
 }
 await browser.close();
 if (errors.length) { console.log("JS errors:\n" + errors.join("\n")); process.exit(1); }

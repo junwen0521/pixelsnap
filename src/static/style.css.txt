@@ -38,3 +38,5 @@ pre{background:#16141f;border:1px solid #2f2b4a;border-radius:8px;padding:12px;o
 .sw li{display:flex;align-items:center;gap:6px}.sw i{width:28px;height:28px;border-radius:4px;border:1px solid #3b3657;flex:none}.sw code{font-size:12px;padding:2px 5px}
 .rel{padding-left:18px}.rel li{margin:8px 0}.rel small{color:#9a94b3}.ctabox{margin-top:28px;padding-top:16px;border-top:1px solid #2f2b4a}
 .guide table.cmp td,.guide table.cmp th{vertical-align:top}
+
+.panel{min-width:0}.panel select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}

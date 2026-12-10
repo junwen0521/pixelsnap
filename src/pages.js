@@ -103,6 +103,17 @@ const ldApp = (o) => '<script type="application/ld+json">' + JSON.stringify({
 // The visitor's own time zone is filled in by app.js (.reset-utc); without JS the UTC time stays.
 const resetNote = (o) => '<span class="reset-utc" data-tpl="' + esc(t(o, "resets daily at {time} (your local time)", "每天 {time}（你的當地時間）重置")) + '">' + t(o, "resets daily at 00:00 UTC", "每天 00:00 UTC 重置") + "</span>";
 
+// export formats shown in the tool: [id, label en, label zh, description en, description zh]; other languages come from ROWS
+const FORMAT_OPTS = [
+  [ "png", "PNG (default)", "PNG（預設）", "A PNG at the chosen upscale. Several images make a sprite sheet ZIP (Pro).", "依選定放大倍率輸出 PNG；選多張圖片則輸出精靈圖 ZIP（Pro）。" ],
+  [ "svg", "SVG vector", "SVG 向量圖", "Crisp vector file: one path per colour, scales to any size without blur. Opens in browsers and vector editors such as Inkscape.", "清晰的向量檔：每種顏色一個路徑，放大到任何尺寸都不會模糊。可用瀏覽器或 Inkscape 等向量軟體開啟。" ],
+  [ "indexed", "Indexed PNG, exact palette (×1)", "索引色 PNG（精確色盤，×1）", "PNG with an exact colour table at the real pixel size (×1, up to 256 colours; index 0 is transparent when the image has transparent pixels). Editors that read indexed PNGs, such as Aseprite, keep the palette.", "以實際像素尺寸（×1）輸出、帶有精確色表的 PNG（最多 256 色；圖片有透明像素時，索引 0 為透明）。Aseprite 等支援索引色 PNG 的編輯器會保留這組色盤。" ],
+  [ "palette", "Palette files (GPL, HEX, PAL)", "色盤檔（GPL、HEX、PAL）", "Your colours as .gpl (GIMP, Aseprite, Krita), .hex (one HEX per line) and .pal (JASC) in one ZIP. Fixed palettes keep their order.", "把你的顏色打包成 .gpl（GIMP、Aseprite、Krita）、.hex（每行一個 HEX）與 .pal（JASC）三種格式的 ZIP；固定調色盤會保留原本順序。" ],
+  [ "stitch", "Cross-stitch chart (PDF)", "十字繡圖紙（PDF）", "Printable A4 PDF: colour legend with symbols and stitch counts, a page map, then the chart in 30 × 45 stitch pages with a heavy line every 10 stitches, plus finished sizes for 11, 14 and 18 count fabric. Colours are HEX/RGB, not thread brand numbers. Up to 64 colours.", "可列印的 A4 PDF：含符號與針數的色彩圖例、頁面對照圖，以及每頁 30×45 針的圖紙（每 10 針一條粗線），並列出 11、14、18 格布的成品尺寸。顏色以 HEX／RGB 標示，不對應線材品牌色號。最多 64 色。" ],
+  [ "bead", "Bead chart, 29 × 29 boards (PDF)", "拼豆圖紙，29×29 豆板（PDF）", "Printable A4 PDF: one page per 29 × 29 board with symbols and bead counts per colour, a board map and a total legend. Colours are HEX/RGB, not bead brand numbers. Up to 64 colours.", "可列印的 A4 PDF：每塊 29×29 豆板一頁，含符號與各色顆數，另附豆板對照圖與總圖例。顏色以 HEX／RGB 標示，不對應拼豆品牌色號。最多 64 色。" ],
+  [ "csv", "Colour list (CSV)", "色彩清單（CSV）", "Colour list as CSV: symbol, HEX, RGB, pixel count and share for every colour.", "以 CSV 輸出色彩清單：每種顏色的符號、HEX、RGB、像素數與占比。" ]
+]
+
 function planTable(o) {
   const row = (a, b, c) => "<tr><td>" + a + "</td><td>" + b + "</td><td>" + c + "</td></tr>";
   return '<table class="cmp"><tr><th></th><th>' + t(o, "Free", "免費") + "</th><th>Pro</th></tr>" +
@@ -112,7 +123,8 @@ function planTable(o) {
     row(t(o, "AI pixel art grid fix", "AI 像素圖網格修復"), t(o, "✔ (output up to 64 px)", "✔（輸出 64 px 以內）"), t(o, "✔ up to 256 px", "✔ 最大 256 px")) +
     row(t(o, "Palettes", "調色盤"), t(o, "Auto 8, PICO-8, Game Boy", "自動 8 色、PICO-8、Game Boy"), t(o, "All + custom HEX + auto 2–64 colours", "全部＋自訂 HEX＋自動 2–64 色")) +
     row(t(o, "Dithering", "抖色"), t(o, "None, Bayer", "無、Bayer"), "+ Floyd–Steinberg") +
-    row(t(o, "Batch sprite sheet + Aseprite JSON + Godot .tres", "精靈圖批次＋Aseprite JSON＋Godot .tres"), "—", "✔") + "</table>";
+    row(t(o, "Batch sprite sheet + Aseprite JSON + Godot .tres", "精靈圖批次＋Aseprite JSON＋Godot .tres"), "—", "✔") +
+    row(t(o, "Export formats", "匯出格式"), "PNG", t(o, "PNG, SVG, indexed PNG, palette files (GPL/HEX/PAL), cross-stitch and bead chart PDF, colour list CSV", "PNG、SVG、索引色 PNG、色盤檔（GPL/HEX/PAL）、十字繡與拼豆圖紙 PDF、色彩清單 CSV")) + "</table>";
 }
 
 const HOME_GUIDES = {
@@ -169,6 +181,8 @@ function app(o) {
     "<label>" + t(o, "Padding between frames", "影格間距 padding") + '<select id="padding"><option value="0">0 px</option><option value="1">1 px</option><option value="2" selected>2 px</option><option value="4">4 px</option></select></label>' +
     '<label><input type="checkbox" id="trim" checked> ' + t(o, "Trim shared transparent border", "裁掉所有影格共同的透明邊") + "</label>" +
     '<label>' + t(o, "Animation FPS (Godot / Aseprite JSON)", "動畫 FPS（Godot／Aseprite JSON）") + '<input type="number" id="fps" min="1" max="60" value="10"></label></fieldset>' +
+    "<label>" + t(o, "Export format", "匯出格式") + '<select id="format">' + FORMAT_OPTS.map((f) => '<option value="' + f[0] + '" data-desc="' + esc(t(o, f[3], f[4])) + '">' + t(o, f[1], f[2]) + (f[0] === "png" ? "" : " · Pro") + "</option>").join("") + "</select></label>" +
+    '<p class="hint"><span id="fmtHint"></span> <a id="fmtUp" href="' + href(o, "/pricing") + '" hidden>' + t(o, "Included with Pro · see pricing", "Pro 專屬功能・查看定價") + "</a></p>" +
     '<button class="btn" id="export" disabled>' + t(o, "Export PNG", "匯出 PNG") + "</button>" +
     '<p class="msg" id="msg" role="status"></p>' +
     "<details><summary>" + t(o, "Enter Pro license key", "輸入 Pro 授權碼") + '</summary><input id="lic" aria-label="' + t(o, "License key", "授權碼") + '" placeholder="' + t(o, "License key", "授權碼") + '" autocomplete="off"><button class="btn small" id="act">' + t(o, "Activate", "啟用") + '</button> <button class="btn small ghost" id="deact">' + t(o, "Remove", "移除") + "</button>" +
@@ -187,7 +201,7 @@ function pricing(o) {
     tf(o, "PixelSnap is free for {n} exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 {n} 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。", { n: o.freeDaily }),
     "<h1>" + t(o, "Pricing", "定價") + '</h1><div class="grid3">' +
     '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + tf(o, "{n} exports a day per browser", "{n} 次匯出／每日每個瀏覽器", { n: o.freeDaily }) + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" +
-    '<div class="card price hot"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
+    '<div class="card price hot"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li><li>" + t(o, "SVG, indexed PNG, palette files, stitch and bead chart PDF, colour CSV", "SVG、索引色 PNG、色盤檔、十字繡與拼豆圖紙 PDF、色彩 CSV") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
     '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div></div>" +
     (c.provider ? "" : '<p class="notice">' + t(o, "Checkout is not open yet. Everyone can use the free plan in the meantime.", "付款功能即將開放。目前所有人都可以使用免費版功能。") + "</p>") +
     '<section class="card faq"><h2>' + t(o, "Billing FAQ", "付款常見問題") + "</h2>" +
