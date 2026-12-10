@@ -1,21 +1,28 @@
 // PixelSnap page templates (English + 繁體中文). (c) 2026 張俊文, MIT License.
-import { GUIDES, GROUPS, PALETTES, STATIC_GUIDES } from "./landing.js";
+import { GUIDES, GROUPS, PALETTES, EXTRA_PALETTES, STATIC_GUIDES } from "./landing.js";
+import { LOCALES, BY, ALL, localPath, tl } from "./i18n.js";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// English lives at the root (main market, x-default); Traditional Chinese under /zh-tw.
+// English lives at the root (main market, x-default); every other language under its own prefix (see i18n.js).
 const STATIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/guides", "/license", "/privacy", "/terms"];
 export const PUBLIC_PATHS = STATIC_PATHS.concat(Object.keys(GUIDES).map((s) => "/" + s));
-// Languages a public path exists in: static pages and the hub in both, programmatic guides only where written.
-export const langsOf = (path) => { const g = GUIDES[path.slice(1)]; return g ? (g.zh ? ["en", "zh"] : ["en"]) : ["en", "zh"]; };
+// Languages a public path exists in: the tool, pricing and the guide hub in every language, the legal/help pages in en + zh,
+// programmatic guides only where written.
+const STATIC_LANGS = { "/": ALL, "/app": ALL, "/pricing": ALL, "/guides": ALL };
+export const langsOf = (path) => { const g = GUIDES[path.slice(1)]; return g ? ALL.filter((l) => g[l]) : STATIC_LANGS[path] || ["en", "zh"]; };
 export const SITEMAP_ENTRIES = PUBLIC_PATHS.map((path) => ({ path, langs: langsOf(path) }));
 const GSC_TOKEN = "rSvFirmnCI31pwbzkm7TOcCO8fF5hyZ_wvf08cu8p4w"; // Google Search Console HTML-tag verification (public by design)
 export const lastmod = () => UPDATED;
 export const INDEXNOW_KEY = "9f2c61b7d04e48a5b3e8c1d7a6f05e93";
-export const localPath = (lang, p) => (lang === "zh" ? "/zh-tw" + (p === "/" ? "" : p) : p);
-const t = (o, en, zh) => (o.lang === "zh" ? zh : en);
+export { localPath };
+// t(o, english, zhTW): English and Traditional Chinese are written inline; ja/es/pt/de come from the string tables (i18n-strings.js).
+const t = (o, en, zh) => (o.lang === "en" ? en : o.lang === "zh" ? zh : tl(o.lang, en));
+// Same with {placeholders}; the English template is the table key.
+const tf = (o, en, zh, v) => { let s = t(o, en, zh); for (const k of Object.keys(v)) s = s.split("{" + k + "}").join(v[k]); return s; };
 const href = (o, p) => localPath(o.lang, p);
+// A link to path p from a page in language o.lang; pages that do not exist in that language link to the English page.
+const pathIn = (o, p) => (langsOf(p).includes(o.lang) ? localPath(o.lang, p) : localPath("en", p));
 const UPDATED = "2026-12-10";
-
 
 const KIT_URL = "https://godot-pixel-starter.wuyoung877.workers.dev/";
 const KIT_SLUGS = ["godot-4-spriteframes-import", "pixel-art-integer-scaling", "sprite-sheet-maker"];
@@ -25,53 +32,68 @@ function kitPromo(o) {
   return '<aside class="card ctabox"><h2>Starting a Godot 4 game?</h2><p><a href="' + KIT_URL + '" rel="noopener">Pixel Starter Kit</a> is a pixel-perfect 2D starter for Godot 4.4+: platformer and top-down controllers, save slots, settings with key rebinding, touch controls and about 135 automated tests. One-time US$12, royalty-free in unlimited commercial games. <a href="' + KIT_URL + '#demo" rel="noopener">Play the demo in your browser</a>.</p><p>Free Godot 4 guides: <a href="' + KIT_URL + 'tutorials/coyote-time-jump-buffering-godot-4" rel="noopener">coyote time and jump buffering</a>, <a href="' + KIT_URL + 'tutorials/godot-4-pixel-perfect-settings" rel="noopener">pixel-perfect project settings</a>, <a href="' + KIT_URL + 'tutorials/godot-4-atomic-json-save-system" rel="noopener">crash-safe saves</a> and a <a href="' + KIT_URL + 'godot-jump-calculator" rel="noopener">jump and gravity calculator</a>.</p></aside>';
 }
 
+// Language menu: every other language; a page that has no version there links to that language's home page.
+function langMenu(o, path) {
+  const have = langsOf(path);
+  const items = LOCALES.filter((l) => l.code !== o.lang).map((l) => {
+    const exact = have.includes(l.code);
+    return '<li><a class="lang" data-lang="' + l.code + '" lang="' + l.html + '" href="' + esc(localPath(l.code, exact ? path : "/")) + '"' + (exact ? ' hreflang="' + l.hreflang + '"' : "") + ">" + l.name + "</a></li>";
+  }).join("");
+  return '<details class="langmenu"><summary aria-label="Language">🌐 ' + BY[o.lang].name + "</summary><ul>" + items + "</ul></details>";
+}
+// Footer/nav link to a page that may only exist in English: marked "(EN)" when it falls back.
+function link(o, p, label) {
+  const local = langsOf(p).includes(o.lang);
+  return '<a href="' + pathIn(o, p) + '"' + (local ? "" : ' hreflang="en"') + ">" + label + (local ? "" : " (EN)") + "</a>";
+}
+
 function layout(o, path, title, desc, body, extraHead) {
   const url = o.origin + href(o, path);
-  const other = o.lang === "zh" ? "en" : "zh";
-  const alt = (l) => o.origin + localPath(l, path);
+  const L = BY[o.lang];
   const noindex = /noindex/.test(extraHead || "");
-  const both = langsOf(path).length === 2;
-  const otherHref = both ? localPath(other, path) : localPath(other, "/");
-  return '<!doctype html><html lang="' + (o.lang === "zh" ? "zh-Hant-TW" : "en") + '"><head><meta charset="utf-8">' +
+  const have = langsOf(path);
+  const alts = !noindex && have.length > 1
+    ? have.map((l) => '<link rel="alternate" hreflang="' + BY[l].hreflang + '" href="' + esc(o.origin + localPath(l, path)) + '">').join("") + '<link rel="alternate" hreflang="x-default" href="' + esc(o.origin + localPath("en", path)) + '">' : "";
+  return '<!doctype html><html lang="' + L.html + '"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<title>" + esc(title) + "</title>" +
     '<meta name="description" content="' + esc(desc) + '">' +
-    '<link rel="canonical" href="' + esc(url) + '">' +
-    (noindex || !both ? "" : '<link rel="alternate" hreflang="en" href="' + esc(alt("en")) + '"><link rel="alternate" hreflang="zh-Hant-TW" href="' + esc(alt("zh")) + '"><link rel="alternate" hreflang="x-default" href="' + esc(alt("en")) + '">') +
+    '<link rel="canonical" href="' + esc(url) + '">' + alts +
     '<meta name="google-site-verification" content="' + GSC_TOKEN + '">' +
     (noindex ? "" : '<meta name="robots" content="index,follow,max-image-preview:large">') +
-    (both || noindex ? "" : '<meta name="ps-no-zh" content="1">') + '<meta name="theme-color" content="#1d1b2e"><meta property="og:site_name" content="PixelSnap">' +
+    '<meta name="theme-color" content="#1d1b2e"><meta property="og:site_name" content="PixelSnap">' +
     '<meta property="og:image" content="' + esc(o.origin + "/og.png") + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' +
     '<meta property="og:image:alt" content="PixelSnap: fix AI pixel art, convert images to pixel art, export sprite sheets">' +
     '<meta name="twitter:image" content="' + esc(o.origin + "/og.png") + '">' +
     '<meta property="og:type" content="website"><meta property="og:title" content="' + esc(title) + '">' +
     '<meta property="og:description" content="' + esc(desc) + '"><meta property="og:url" content="' + esc(url) + '">' +
-    '<meta property="og:locale" content="' + (o.lang === "zh" ? "zh_TW" : "en_US") + '"><meta name="twitter:card" content="summary_large_image">' +
+    '<meta property="og:locale" content="' + L.og + '"><meta name="twitter:card" content="summary_large_image">' +
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css">' +
-    (extraHead || "") + '</head><body data-page="' + esc(path) + '">' +
+    (extraHead || "") + '</head><body data-page="' + esc(path) + '" data-langs="' + have.join(",") + '">' +
     '<header class="nav"><a class="brand" href="' + href(o, "/") + '">▦ PixelSnap</a><nav>' +
     '<a href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始轉換") + "</a>" +
-    '<a href="' + href(o, "/ai-pixel-art-fix") + '">' + t(o, "Fix AI pixel art", "AI 像素圖修復") + "</a>" +
+    (langsOf("/ai-pixel-art-fix").includes(o.lang) ? '<a href="' + href(o, "/ai-pixel-art-fix") + '">' + t(o, "Fix AI pixel art", "AI 像素圖修復") + "</a>" : "") +
     '<a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a>" +
     '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a>" +
-    '<a class="lang" data-lang="' + other + '" href="' + otherHref + '"' + (both ? ' hreflang="' + (other === "zh" ? "zh-Hant-TW" : "en") + '"' : "") + ">" + (other === "zh" ? (both ? "中文" : "中文首頁") : "English") + "</a></nav></header>" +
+    langMenu(o, path) + "</nav></header>" +
     "<main>" + body + "</main>" +
     "<footer><p>© 2026 PixelSnap · " +
-    '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a> · " +
-    '<a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a> · " +
-    '<a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "Engine export", "引擎匯出") + "</a> · " +
-    '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a> · " +
-    '<a href="' + href(o, "/privacy") + '">' + t(o, "Privacy", "隱私權政策") + "</a> · " +
-    '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a> · " +
+    link(o, "/pricing", t(o, "Pricing", "定價")) + " · " +
+    link(o, "/guides", t(o, "Guides", "教學")) + " · " +
+    link(o, "/sprite-sheet-export", t(o, "Engine export", "引擎匯出")) + " · " +
+    link(o, "/license", t(o, "Lost key / cancel", "找回授權碼／取消訂閱")) + " · " +
+    link(o, "/privacy", t(o, "Privacy", "隱私權政策")) + " · " +
+    link(o, "/terms", t(o, "Terms", "服務條款")) + " · " +
     '<a href="https://godot-pixel-starter.wuyoung877.workers.dev/" rel="noopener">' + t(o, "More from us: Pixel Starter Kit for Godot", "我們的其他作品：Godot 像素起手套件") + "</a></p>" +
     "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
     " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
+    (BY[o.lang].code !== "en" && BY[o.lang].code !== "zh" && (path === "/app") ? '<script src="/static/i18n-' + o.lang + '.js"><\/script>' : "") +
     '<script src="/static/app.js" defer><\/script></body></html>';
 }
 
 const ldApp = (o) => '<script type="application/ld+json">' + JSON.stringify({
   "@context": "https://schema.org", "@type": "WebApplication", name: "PixelSnap", url: o.origin + href(o, "/"),
-  applicationCategory: "DesignApplication", operatingSystem: "Any (browser)", inLanguage: o.lang === "zh" ? "zh-TW" : "en",
+  applicationCategory: "DesignApplication", operatingSystem: "Any (browser)", inLanguage: BY[o.lang].ld,
   offers: [{ "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" }, { "@type": "Offer", price: "4", priceCurrency: "USD", name: "Pro (monthly)" }, { "@type": "Offer", price: "29", priceCurrency: "USD", name: "Pro (yearly)" }],
 }) + "<\/script>";
 
@@ -80,7 +102,7 @@ const resetNote = (o) => t(o, "resets 00:00 UTC (08:00 Taiwan time)", "每天 00
 function planTable(o) {
   const row = (a, b, c) => "<tr><td>" + a + "</td><td>" + b + "</td><td>" + c + "</td></tr>";
   return '<table class="cmp"><tr><th></th><th>' + t(o, "Free", "免費") + "</th><th>Pro</th></tr>" +
-    row(t(o, "Exports per day", "每日匯出次數"), o.freeDaily + t(o, " per browser (" + resetNote(o) + ")", " 次／每個瀏覽器（" + resetNote(o) + "）"), t(o, "Unlimited", "無限")) +
+    row(t(o, "Exports per day", "每日匯出次數"), tf(o, "{n} per browser ({reset})", "{n} 次／每個瀏覽器（{reset}）", { n: o.freeDaily, reset: resetNote(o) }), t(o, "Unlimited", "無限")) +
     row(t(o, "Output width", "輸出寬度"), t(o, "up to 64 px", "最大 64 px"), t(o, "up to 256 px", "最大 256 px")) +
     row(t(o, "Export upscale", "放大倍率"), "×1–×4", "×1–×16") +
     row(t(o, "AI pixel art grid fix", "AI 像素圖網格修復"), t(o, "✔ (output up to 64 px)", "✔（輸出 64 px 以內）"), t(o, "✔ up to 256 px", "✔ 最大 256 px")) +
@@ -88,6 +110,13 @@ function planTable(o) {
     row(t(o, "Dithering", "抖色"), t(o, "None, Bayer", "無、Bayer"), "+ Floyd–Steinberg") +
     row(t(o, "Batch sprite sheet + Aseprite JSON + Godot .tres", "精靈圖批次＋Aseprite JSON＋Godot .tres"), "—", "✔") + "</table>";
 }
+
+const HOME_GUIDES = {
+  en: ["image-to-pixel-art", "pixel-art-converter-for-sprites", "image-to-8-bit", "photo-to-cross-stitch-pixel-pattern", "photo-to-pixel-art-minecraft", "midjourney-pixel-art-fix", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"],
+  zh: ["image-to-pixel-art", "png-to-pixel-art-32x32", "photo-to-cross-stitch-pixel-pattern", "photo-to-pixel-art-minecraft", "image-to-8-bit", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"],
+  _: ["image-to-pixel-art", "photo-to-cross-stitch-pixel-pattern", "photo-to-pixel-art-minecraft", "image-to-8-bit"],
+};
+const homeGuides = (o) => (HOME_GUIDES[o.lang] || HOME_GUIDES._).filter((s) => GUIDES[s] && GUIDES[s][o.lang]);
 
 function home(o) {
   return layout(o, "/", t(o, "PixelSnap – Fix AI Pixel Art, Convert Images, Export Sprite Sheets", "PixelSnap｜AI 像素圖修復、圖片轉像素圖、精靈圖匯出"),
@@ -100,12 +129,10 @@ function home(o) {
     '<section class="grid3">' +
     "<div class=card><h3>🧩 " + t(o, "AI pixel art grid fix", "AI 像素圖網格修復") + "</h3><p>" + t(o, "Detects the true cell size and phase on both axes, snaps every grid line to the nearest real edge, and keeps the dominant colour of each cell instead of a muddy average.", "自動偵測兩個方向真正的格子大小與位置，把每條格線吸附到實際邊緣，每格取主色而不是平均色，邊緣不會變髒。") + "</p></div>" +
     "<div class=card><h3>🎨 " + t(o, "Palette lock", "限定調色盤") + "</h3><p>" + t(o, "PICO-8, Game Boy, NES, CGA, Endesga 32, your own HEX list, or a deterministic auto palette (same image = same colours every time).", "PICO-8、Game Boy、NES、CGA、Endesga 32、自訂 HEX，或固定結果的自動調色盤（同一張圖每次顏色一樣）。") + "</p></div>" +
-    "<div class=card><h3>🗂️ " + t(o, "Sprite sheets for your engine", "可直接匯入引擎的精靈圖") + "</h3><p>" + t(o, "Batch-convert frames with one shared palette, optional padding and trim, and download a ZIP with the PNG, an Aseprite-format JSON (Phaser, Godot/Unity importers), a Godot 4 SpriteFrames .tres and Unity Sprite Editor slice settings.", "多張影格共用同一組調色盤，可設定 padding 與裁切透明邊，下載 ZIP：PNG、Aseprite 格式 JSON（Phaser 及 Godot／Unity 匯入外掛可讀）、Godot 4 SpriteFrames .tres，以及 Unity Sprite Editor 切圖設定。") + ' <a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "How to import", "匯入說明") + "</a></p></div>" +
+    "<div class=card><h3>🗂️ " + t(o, "Sprite sheets for your engine", "可直接匯入引擎的精靈圖") + "</h3><p>" + t(o, "Batch-convert frames with one shared palette, optional padding and trim, and download a ZIP with the PNG, an Aseprite-format JSON (Phaser, Godot/Unity importers), a Godot 4 SpriteFrames .tres and Unity Sprite Editor slice settings.", "多張影格共用同一組調色盤，可設定 padding 與裁切透明邊，下載 ZIP：PNG、Aseprite 格式 JSON（Phaser 及 Godot／Unity 匯入外掛可讀）、Godot 4 SpriteFrames .tres，以及 Unity Sprite Editor 切圖設定。") + " " + link(o, "/sprite-sheet-export", t(o, "How to import", "匯入說明")) + "</p></div>" +
     "</section>" +
     '<section class="card"><h2>' + t(o, "Guides", "教學") + '</h2><ul class="rel">' +
-    (o.lang === "zh"
-      ? ["image-to-pixel-art", "png-to-pixel-art-32x32", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"].map((s) => '<li><a href="/zh-tw/' + s + '">' + GUIDES[s].zh.h + "</a></li>").join("")
-      : ["image-to-pixel-art", "midjourney-pixel-art-fix", "pixel-art-mixels", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"].map((s) => '<li><a href="/' + s + '">' + GUIDES[s].en.h + "</a></li>").join("")) +
+    homeGuides(o).map((s) => '<li><a href="' + href(o, "/" + s) + '">' + GUIDES[s][o.lang].h + "</a></li>").join("") +
     '</ul><p><a href="' + href(o, "/guides") + '">' + t(o, "All guides", "所有教學") + "</a></p></section>" +
     '<section class="card"><h2>' + t(o, "Free vs Pro", "免費版 vs Pro") + "</h2>" + planTable(o) + "</section>" +
     '<section class="card"><h2>' + t(o, "Who makes PixelSnap", "誰在做 PixelSnap") + "</h2><p>" + t(o, "PixelSnap is made and supported by an independent developer in Taiwan. No ads, no tracking cookies, no sign-up: your images stay in your browser. Questions or problems? Write to the address in the footer.", "PixelSnap 由台灣的獨立開發者製作與維護。沒有廣告、沒有追蹤 Cookie、不用註冊，圖片只留在你的瀏覽器裡。有問題請寫信到頁尾的信箱。") + "</p></section>" +
@@ -141,7 +168,7 @@ function app(o) {
     '<button class="btn" id="export" disabled>' + t(o, "Export PNG", "匯出 PNG") + "</button>" +
     '<p class="msg" id="msg" role="status"></p>' +
     "<details><summary>" + t(o, "Enter Pro license key", "輸入 Pro 授權碼") + '</summary><input id="lic" aria-label="' + t(o, "License key", "授權碼") + '" placeholder="' + t(o, "License key", "授權碼") + '" autocomplete="off"><button class="btn small" id="act">' + t(o, "Activate", "啟用") + '</button> <button class="btn small ghost" id="deact">' + t(o, "Remove", "移除") + "</button>" +
-    '<p class="hint"><a href="' + href(o, "/license") + '">' + t(o, "Lost your key or want to cancel?", "找不到授權碼或想取消訂閱？") + "</a></p></details>" +
+    '<p class="hint">' + link(o, "/license", t(o, "Lost your key or want to cancel?", "找不到授權碼或想取消訂閱？")) + "</p></details>" +
     "</aside>" +
     '<section class="stage"><div class="view"><h2>' + t(o, "Original", "原圖") + '</h2><canvas id="src"></canvas></div><div class="view"><h2>' + t(o, "Pixel result", "像素結果") + ' <small id="dim"></small></h2><canvas id="out"></canvas></div>' +
     '<div id="frames" class="frames"></div></section></div>');
@@ -153,17 +180,17 @@ function pricing(o) {
     ? (c.provider === "polar" ? '<a class="btn buy" data-plan="' + plan + '" href="' + esc(c[plan]) + '" rel="noopener">' + label + "</a>" : '<button class="btn buy" data-plan="' + plan + '">' + label + "</button>")
     : '<button class="btn" disabled>' + t(o, "Coming soon", "即將開放") + "</button>";
   return layout(o, "/pricing", t(o, "Pricing – PixelSnap Pro", "定價｜PixelSnap Pro"),
-    t(o, "PixelSnap is free for " + o.freeDaily + " exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 " + o.freeDaily + " 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。"),
+    tf(o, "PixelSnap is free for {n} exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 {n} 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。", { n: o.freeDaily }),
     "<h1>" + t(o, "Pricing", "定價") + '</h1><div class="grid3">' +
-    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + o.freeDaily + t(o, " exports a day per browser", " 次匯出／每日每個瀏覽器") + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" +
+    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + tf(o, "{n} exports a day per browser", "{n} 次匯出／每日每個瀏覽器", { n: o.freeDaily }) + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" +
     '<div class="card price hot"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
     '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div></div>" +
     (c.provider ? "" : '<p class="notice">' + t(o, "Checkout is not open yet. Everyone can use the free plan in the meantime.", "付款功能即將開放。目前所有人都可以使用免費版功能。") + "</p>") +
     '<section class="card faq"><h2>' + t(o, "Billing FAQ", "付款常見問題") + "</h2>" +
     "<h3>" + t(o, "How do I get my license key?", "怎麼拿到授權碼？") + "</h3><p>" + t(o, "After paying you land on a PixelSnap confirmation page and Polar e-mails your license key to the address you paid with (usually within a minute; check spam). The key is also in the Polar customer portal under Benefits. Paste it under “Enter Pro license key” in the tool. One key works on your own devices.", "付款後會回到 PixelSnap 的確認頁，並由 Polar 把授權碼寄到你付款時填的信箱（通常一分鐘內，請也看垃圾信件匣）。授權碼也可在 Polar 客戶入口的「權益」找到。在工具的「輸入 Pro 授權碼」貼上即可，同一組可用在你自己的裝置。") + "</p>" +
-    "<h3>" + t(o, "Lost the key, or want to cancel?", "授權碼不見了，或想取消？") + '</h3><p><a href="' + href(o, "/license") + '">' + t(o, "See the lost key & cancellation page", "請看找回授權碼與取消訂閱說明") + "</a>. " + t(o, "After cancelling, Pro keeps working until the end of the paid period.", "取消後，已付費期間結束前仍可使用 Pro。") + "</p>" +
+    "<h3>" + t(o, "Lost the key, or want to cancel?", "授權碼不見了，或想取消？") + '</h3><p>' + link(o, "/license", t(o, "See the lost key & cancellation page", "請看找回授權碼與取消訂閱說明")) + ". " + t(o, "After cancelling, Pro keeps working until the end of the paid period.", "取消後，已付費期間結束前仍可使用 Pro。") + "</p>" +
     "<h3>" + t(o, "Who bills me?", "誰向我收款？") + "</h3><p>" + t(o, "Polar (polar.sh) is the merchant of record: it charges your card, issues the receipt, handles sales tax/VAT and hosts the customer portal. PixelSnap never sees your card details.", "由 Polar（polar.sh）擔任代收金流：向你的卡片收款、開立收據、處理營業稅／VAT，並提供客戶入口。PixelSnap 看不到你的卡片資料。") + "</p>" +
-    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + t(o, "Full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the ", "首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見") + '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a>.</p></section>");
+    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + tf(o, "Full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the {terms}.", "首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見{terms}。", { terms: link(o, "/terms", t(o, "Terms", "服務條款")) }) + "</p></section>");
 }
 
 function success(o) {
@@ -257,7 +284,7 @@ function terms(o) {
 // ---------- programmatic landing pages ----------
 const guideTitle = (g, o) => g[o.lang].h;
 function swatches(name) {
-  return '<ul class="sw">' + (PALETTES[name] || []).map((h) => "<li><i style=\"background:#" + h + "\"></i><code>#" + h.toUpperCase() + "</code></li>").join("") + "</ul>";
+  return '<ul class="sw">' + (PALETTES[name] || EXTRA_PALETTES[name] || []).map((h) => "<li><i style=\"background:#" + h + "\"></i><code>#" + h.toUpperCase() + "</code></li>").join("") + "</ul>";
 }
 function ldGuide(o, path, g) {
   const url = o.origin + href(o, path);
@@ -266,14 +293,14 @@ function ldGuide(o, path, g) {
       { "@type": "ListItem", position: 1, name: "PixelSnap", item: o.origin + href(o, "/") },
       { "@type": "ListItem", position: 2, name: t(o, "Guides", "教學"), item: o.origin + href(o, "/guides") },
       { "@type": "ListItem", position: 3, name: g.h, item: url }] },
-    { "@context": "https://schema.org", "@type": "Article", headline: g.h, description: g.d, inLanguage: o.lang === "zh" ? "zh-TW" : "en", mainEntityOfPage: url, dateModified: UPDATED, author: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" }, publisher: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" } }
+    { "@context": "https://schema.org", "@type": "Article", headline: g.h, description: g.d, inLanguage: BY[o.lang].ld, mainEntityOfPage: url, dateModified: UPDATED, author: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" }, publisher: { "@type": "Organization", name: "PixelSnap", url: o.origin + "/" } }
   ]) + "<\/script>";
 }
 function guidePage(o, slug) {
   const entry = GUIDES[slug], g = entry && entry[o.lang];
   if (!g) return null;
   const path = "/" + slug;
-  const body = g.body.join("\n").replace(/\{\{swatches:(\w+)\}\}/g, (_, n) => swatches(n));
+  const body = g.body.join("\n").replace(/\{\{L\}\}/g, BY[o.lang].prefix).replace(/\{\{swatches:(\w+)\}\}/g, (_, n) => swatches(n));
   const cta = href(o, "/app") + (g.preset ? "?" + g.preset : "");
   const rel = (g.rel || []).filter((s) => (GUIDES[s] && GUIDES[s][o.lang]) || (o.lang === "en" && STATIC_GUIDES[s]));
   const relLink = (s) => GUIDES[s] ? [GUIDES[s][o.lang].h, GUIDES[s][o.lang].d] : [STATIC_GUIDES[s][o.lang].h, STATIC_GUIDES[s][o.lang].d];
@@ -288,7 +315,7 @@ function guidePage(o, slug) {
 }
 function guidesHub(o) {
   const items = (slugs) => slugs.map((s) => {
-    const e = GUIDES[s] ? GUIDES[s][o.lang] : STATIC_GUIDES[s][o.lang];
+    const e = GUIDES[s] ? GUIDES[s][o.lang] : STATIC_GUIDES[s] && STATIC_GUIDES[s][o.lang];
     if (!e) return "";
     return '<li><a href="' + href(o, "/" + s) + '">' + esc(e.h) + "</a><br><small>" + esc(e.d) + "</small></li>";
   }).join("");
@@ -305,6 +332,7 @@ function notFound(o) {
 
 export function renderPage(path, o) {
   o = Object.assign({ origin: "", lang: "en", contact: "wuyoung877" + "@gmail.com", freeDaily: 5, checkout: {}, manage: {} }, o || {});
+  if (path !== "/404" && !langsOf(path).includes(o.lang)) return null; // e.g. /ja/privacy does not exist: the legal and help pages are English + 繁體中文 only
   switch (path) {
     case "/": return home(o);
     case "/app": return app(o);

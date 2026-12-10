@@ -3,6 +3,7 @@ import APP_JS from "./static/app.js.txt";
 import STYLE_CSS from "./static/style.css.txt";
 import OG_PNG_B64 from "./static/og.png.b64.txt";
 import { renderPage, SITEMAP_ENTRIES, localPath, lastmod, INDEXNOW_KEY } from "./pages.js";
+import { BY, TABLE_LANGS, splitLocale, clientScript } from "./i18n.js";
 
 const FREE_DAILY_EXPORTS = 5;      // per browser/device per UTC day
 const IP_DAILY_CEILING = 30;       // per IP (/64 for IPv6) per UTC day: stops trivial resets without punishing shared IPs (schools, CGNAT)
@@ -304,13 +305,14 @@ export default {
         return json({ error: "not_found" }, 404);
       }
       if (p === "/static/app.js") return new Response(APP_JS, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=300" } });
+      const i18nJs = /^\/static\/i18n-([a-z]+)\.js$/.exec(p);
+      if (i18nJs && TABLE_LANGS.includes(i18nJs[1])) return new Response(clientScript(i18nJs[1]), { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (p === "/static/style.css") return new Response(STYLE_CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (p === "/robots.txt") return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: " + origin + "/sitemap.xml\n", { headers: { "content-type": "text/plain" } });
       if (p === "/sitemap.xml") {
         const lm = "<lastmod>" + lastmod() + "</lastmod>";
         const urls = SITEMAP_ENTRIES.map(({ path, langs }) => langs.map((l) => "<url><loc>" + origin + localPath(l, path) + "</loc>" + lm +
-          (langs.length === 2 ? '<xhtml:link rel="alternate" hreflang="en" href="' + origin + localPath("en", path) + '"/>' +
-            '<xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="' + origin + localPath("zh", path) + '"/>' +
+          (langs.length > 1 ? langs.map((a) => '<xhtml:link rel="alternate" hreflang="' + BY[a].hreflang + '" href="' + origin + localPath(a, path) + '"/>').join("") +
             '<xhtml:link rel="alternate" hreflang="x-default" href="' + origin + localPath("en", path) + '"/>' : "") + "</url>").join("")).join("");
         const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + urls + "</urlset>";
         return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
@@ -321,8 +323,7 @@ export default {
       }
       if (p === "/" + INDEXNOW_KEY + ".txt") return new Response(INDEXNOW_KEY, { headers: { "content-type": "text/plain; charset=utf-8" } });
       if (p === "/favicon.svg" || p === "/favicon.ico") return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#1d1b2e"/><rect x="1" y="1" width="3" height="3" fill="#ff5d8f"/><rect x="4" y="4" width="3" height="3" fill="#43d9ad"/><rect x="4" y="1" width="3" height="3" fill="#ffd166"/></svg>', { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
-      const lang = p === "/zh-tw" || p.startsWith("/zh-tw/") ? "zh" : "en";
-      const page = lang === "zh" ? (p.slice(6) || "/") : p;
+      const { lang, page } = splitLocale(p);
       const opts = { origin, lang, checkout: checkoutConfig(env), manage: manageInfo(env), contact: contactOf(env), freeDaily: FREE_DAILY_EXPORTS };
       const html = renderPage(page, opts);
       if (!html) return new Response(renderPage("/404", opts), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });

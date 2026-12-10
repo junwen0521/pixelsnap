@@ -3,16 +3,24 @@
   "use strict";
   var LS_KEY = "ps_license";
   var $ = function (id) { return document.getElementById(id); };
-  var ZH = /^zh/i.test(document.documentElement.lang);
-  var T = function (en, zh) { return ZH ? zh : en; };
+  var LANG = (document.documentElement.lang || "en").toLowerCase();
+  var ZH = /^zh/.test(LANG);
+  var CUR = ZH ? "zh" : LANG.slice(0, 2);
+  var PREFIXES = { en: "", zh: "/zh-tw", ja: "/ja", es: "/es", pt: "/pt-br", de: "/de" };
+  var I18N = window.PS_I18N || {}; // ja / es / pt / de strings, keyed by the English text (served as /static/i18n-<lang>.js)
+  var T = function (en, zh) { return ZH ? zh : (I18N[en] || en); };
+  var F = function (en, zh, v) { var s = T(en, zh); Object.keys(v).forEach(function (k) { s = s.split("{" + k + "}").join(v[k]); }); return s; };
   var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
 
-  // ---------------- language: English at /, 中文 at /zh-tw. First visit follows the browser language. ----------------
+  // ---------------- language: English at /, other languages under their own prefix. First visit follows the browser language. ----------------
   document.querySelectorAll("a.lang").forEach(function (a) { a.addEventListener("click", function () { store.set("ps_lang", a.dataset.lang); }); });
   (function () {
     var saved = store.get("ps_lang"), path = location.pathname;
-    var wantZh = saved ? saved === "zh" : (navigator.languages && navigator.languages[0] || navigator.language || "").toLowerCase().indexOf("zh") === 0;
-    if (!saved && wantZh && !ZH && !/^\/zh-tw(\/|$)/.test(path) && !document.querySelector('meta[name="ps-no-zh"]')) location.replace("/zh-tw" + (path === "/" ? "" : path) + location.search + location.hash);
+    var avail = (document.body.getAttribute("data-langs") || "en").split(",");
+    var nav = (navigator.languages && navigator.languages[0] || navigator.language || "").toLowerCase().slice(0, 2);
+    var want = PREFIXES[nav] !== undefined ? nav : "en";
+    // crawlers and people who picked a language are never redirected; only a first visit on an English page
+    if (!saved && want !== "en" && CUR === "en" && avail.indexOf(want) >= 0 && !/^\/(zh-tw|ja|es|pt-br|de)(\/|$)/.test(path)) location.replace(PREFIXES[want] + (path === "/" ? "" : path) + location.search + location.hash);
   })();
 
   var license = store.get(LS_KEY) || "";
@@ -26,7 +34,7 @@
     opts.headers["x-device"] = device;
     return fetch(path, opts).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
   }
-  function fmtTime(iso) { try { return new Date(iso).toLocaleString(ZH ? "zh-TW" : undefined, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }); } catch (e) { return iso; } }
+  function fmtTime(iso) { try { return new Date(iso).toLocaleString(ZH ? "zh-TW" : (CUR === "en" ? undefined : LANG), { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }); } catch (e) { return iso; } }
 
   // ---------------- pricing page: checkout ----------------
   document.querySelectorAll("button.buy").forEach(function (b) {
@@ -364,11 +372,11 @@
     var smalls = sources.map(function (src) {
       if (s.gridfix) {
         var g = detectGrid(src);
-        if (g) { found++; info = T("Pixel grid found: about ", "偵測到像素格約 ") + g.x.p.toFixed(2) + " × " + g.y.p.toFixed(2) + " px"; return gridResample(src, src.width, src.height, g.x, g.y); }
+        if (g) { found++; info = F("Pixel grid found: about {x} × {y} px", "偵測到像素格約 {x} × {y} px", { x: g.x.p.toFixed(2), y: g.y.p.toFixed(2) }); return gridResample(src, src.width, src.height, g.x, g.y); }
       }
       return boxDown(src, Math.min(s.width, src.width));
     });
-    if (s.gridfix && found < sources.length) info = (found ? info + " · " : "") + T("No clear pixel grid in ", "沒有偵測到明顯像素網格：") + (sources.length - found) + T(" image(s); used normal downscaling at the width below.", " 張，已改用下方寬度一般縮放。");
+    if (s.gridfix && found < sources.length) info = (found ? info + " · " : "") + F("No clear pixel grid in {n} image(s); used normal downscaling at the width below.", "沒有偵測到明顯像素網格：{n} 張，已改用下方寬度一般縮放。", { n: sources.length - found });
     $("gridinfo").textContent = s.gridfix ? info : "";
     var pal = buildPalette(s, smalls);
     return smalls.map(function (im) { quantize(im, pal, s.dither); if (s.outline) outline(im, pal); return im; });
@@ -380,7 +388,7 @@
     results = processAll();
     var r = results[0], out = $("out");
     out.width = r.width; out.height = r.height; out.getContext("2d").putImageData(r, 0, 0);
-    $("dim").textContent = r.width + "×" + r.height + (results.length > 1 ? T(", " + results.length + " frames", "，共 " + results.length + " 張影格") : "");
+    $("dim").textContent = r.width + "×" + r.height + (results.length > 1 ? F(", {n} frames", "，共 {n} 張影格", { n: results.length }) : "");
     var fr = $("frames"); fr.innerHTML = "";
     if (results.length > 1) results.forEach(function (im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); fr.appendChild(c); });
     $("sheetOpts").hidden = results.length < 2;
@@ -403,13 +411,13 @@
   function refreshStatus() {
     return api("/api/status").then(function (j) {
       var manage = ' · <a href="' + (ZH ? "/zh-tw/license" : "/license") + '">' + T("Manage / lost key", "管理／找回授權碼") + "</a>";
-      if (j.plan === "pro") { $("plan").innerHTML = T("Plan: <b>Pro</b>", "方案：<b>Pro</b>") + (j.expires_at ? T(" (until ", "（到 ") + j.expires_at.slice(0, 10) + T(")", "）") : "") + manage; }
+      if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
       else {
         if (j.shared) msg(T("This key was used on too many browsers today; Pro is paused on this browser until tomorrow.", "這組授權碼今天在太多瀏覽器使用，這個瀏覽器的 Pro 暫停到明天。"));
         else if (license) msg(T("License key invalid or expired; you are on the free plan.", "授權碼無效或已過期，已改回免費版"));
-        $("plan").innerHTML = T("Plan: Free · <b>" + j.remaining + "</b> exports left today", "方案：免費 · 今日剩 <b>" + j.remaining + "</b> 次匯出") +
-          (j.resetAt ? '<br><small>' + T("Resets ", "重置時間：") + fmtTime(j.resetAt) + T(" (your time)", "（你的時區）") + "</small>" : "") +
-          ' · <a href="' + (ZH ? "/zh-tw/pricing" : "/pricing") + '">' + T("Upgrade", "升級 Pro") + "</a>";
+        $("plan").innerHTML = F("Plan: Free · <b>{n}</b> exports left today", "方案：免費 · 今日剩 <b>{n}</b> 次匯出", { n: j.remaining }) +
+          (j.resetAt ? '<br><small>' + F("Resets {t} (your time)", "重置時間：{t}（你的時區）", { t: fmtTime(j.resetAt) }) + "</small>" : "") +
+          ' · <a href="' + (PREFIXES[CUR] || "") + "/pricing" + '">' + T("Upgrade", "升級 Pro") + "</a>";
       }
     }).catch(function () { $("plan").textContent = T("Cannot reach the server.", "無法連線到伺服器"); });
   }
@@ -419,9 +427,7 @@
   function toCanvas(im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); return c; }
   function pngBytes(canvas) { return new Promise(function (res) { canvas.toBlob(function (b) { b.arrayBuffer().then(function (ab) { res(new Uint8Array(ab)); }); }, "image/png"); }); }
 
-  var PRO_NAMES = ZH
-    ? { width: "寬度超過 64 px", scale: "放大超過 ×4", spritesheet: "精靈圖批次", palette: "這個調色盤", dither: "Floyd–Steinberg 抖色" }
-    : { width: "width over 64 px", scale: "upscale over ×4", spritesheet: "sprite sheet batch", palette: "this palette", dither: "Floyd–Steinberg dithering" };
+  var PRO_NAMES = { width: T("width over 64 px", "寬度超過 64 px"), scale: T("upscale over ×4", "放大超過 ×4"), spritesheet: T("sprite sheet batch", "精靈圖批次"), palette: T("this palette", "這個調色盤"), dither: T("Floyd–Steinberg dithering", "Floyd–Steinberg 抖色") };
   $("export").addEventListener("click", function () {
     if (!results.length) return;
     var s = settings();
@@ -429,8 +435,8 @@
     $("export").disabled = true;
     api("/api/export", { method: "POST", body: JSON.stringify({ width: maxW, scale: s.scale, palette: s.palette, dither: s.dither, gridfix: s.gridfix, kind: results.length > 1 ? "sheet" : "single", frames: results.length }) })
       .then(function (j) {
-        if (j._status === 402) { msg(T("Pro needed for: ", "需要 Pro：") + (j.features || []).map(function (f) { return PRO_NAMES[f] || f; }).join(T(", ", "、")) + T(". Change the settings to export for free, or upgrade.", "。可改用免費設定匯出，或升級 Pro。")); return; }
-        if (j._status === 429) { msg(T("You used today's " + j.limit + " free exports. Resets " + fmtTime(j.resetAt) + ".", "今天的 " + j.limit + " 次免費匯出已用完，重置時間 " + fmtTime(j.resetAt) + "。")); refreshStatus(); return; }
+        if (j._status === 402) { msg(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: (j.features || []).map(function (f) { return PRO_NAMES[f] || f; }).join(T(", ", "、")) })); return; }
+        if (j._status === 429) { msg(F("You used today's {n} free exports. Resets {t}.", "今天的 {n} 次免費匯出已用完，重置時間 {t}。", { n: j.limit, t: fmtTime(j.resetAt) })); refreshStatus(); return; }
         if (j._status === 403) { msg(T("This key was used on too many browsers today.", "這組授權碼今天在太多瀏覽器使用。")); return; }
         if (!j.ok) { msg(T("Export failed, please try again.", "匯出失敗，請稍後再試")); return; }
         var k = s.scale, done;
@@ -446,7 +452,7 @@
             ]), base + ".zip");
           });
         }
-        return done.then(function () { msg(j.plan === "pro" ? T("Exported.", "已匯出") : T("Exported. " + j.remaining + " left today.", "已匯出，今日還剩 " + j.remaining + " 次")); refreshStatus(); });
+        return done.then(function () { msg(j.plan === "pro" ? T("Exported.", "已匯出") : F("Exported. {n} left today.", "已匯出，今日還剩 {n} 次", { n: j.remaining })); refreshStatus(); });
       }).catch(function () { msg(T("Export failed, check your connection.", "匯出失敗，請檢查網路")); })
       .then(function () { $("export").disabled = false; });
   });
@@ -476,6 +482,7 @@
     var w = +q.get("width"); if (w >= 8 && w <= 256) { $("width").value = w; $("wv").textContent = w; }
     var s = +q.get("scale"); if (s >= 1 && s <= 16) { $("scale").value = s; $("sv").textContent = s; }
     var pal = q.get("palette"); if (pal && has("palette", pal)) $("palette").value = pal;
+    var cu = q.get("custom"); if (cu && pal === "custom" && hexList(cu).length >= 2) $("custom").value = hexList(cu).map(function (c) { return "#" + c.map(function (n) { return (n < 16 ? "0" : "") + n.toString(16); }).join(""); }).join(" "); // e.g. custom=1a1c2c-5d275d (palette pages)
     var dit = q.get("dither"); if (dit && has("dither", dit)) $("dither").value = dit;
     if (q.get("gridfix") === "1") $("gridfix").checked = true;
     if (q.get("outline") === "1") $("outline").checked = true;
