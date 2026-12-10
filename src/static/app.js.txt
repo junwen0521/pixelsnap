@@ -29,7 +29,7 @@
   function fmtTime(iso) { try { return new Date(iso).toLocaleString(ZH ? "zh-TW" : undefined, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }); } catch (e) { return iso; } }
 
   // ---------------- pricing page: checkout ----------------
-  document.querySelectorAll(".buy").forEach(function (b) {
+  document.querySelectorAll("button.buy").forEach(function (b) {
     b.addEventListener("click", function () {
       api("/api/checkout?plan=" + b.dataset.plan).then(function (j) {
         if (j.url) { if (j.claim) store.set("ps_claim", j.claim); location.href = j.url; }

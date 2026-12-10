@@ -54,7 +54,7 @@ function layout(o, path, title, desc, body, extraHead) {
     '<a href="' + href(o, "/ai-pixel-art-fix") + '">' + t(o, "Fix AI pixel art", "AI 像素圖修復") + "</a>" +
     '<a href="' + href(o, "/guides") + '">' + t(o, "Guides", "教學") + "</a>" +
     '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a>" +
-    '<a class="lang" data-lang="' + other + '" href="' + otherHref + '"' + (both ? ' hreflang="' + (other === "zh" ? "zh-Hant-TW" : "en") + '"' : "") + ">" + (other === "zh" ? "中文" : "English") + "</a></nav></header>" +
+    '<a class="lang" data-lang="' + other + '" href="' + otherHref + '"' + (both ? ' hreflang="' + (other === "zh" ? "zh-Hant-TW" : "en") + '"' : "") + ">" + (other === "zh" ? (both ? "中文" : "中文首頁") : "English") + "</a></nav></header>" +
     "<main>" + body + "</main>" +
     "<footer><p>© 2026 PixelSnap · " +
     '<a href="' + href(o, "/pricing") + '">' + t(o, "Pricing", "定價") + "</a> · " +
@@ -64,7 +64,7 @@ function layout(o, path, title, desc, body, extraHead) {
     '<a href="' + href(o, "/privacy") + '">' + t(o, "Privacy", "隱私權政策") + "</a> · " +
     '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a> · " +
     '<a href="https://godot-pixel-starter.wuyoung877.workers.dev/" rel="noopener">' + t(o, "More from us: Pixel Starter Kit for Godot", "我們的其他作品：Godot 像素起手套件") + "</a></p>" +
-    "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
+    "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") + " " + t(o, "Parts of PixelSnap’s code and guides were written with AI assistance, then reviewed and tested before release.", "PixelSnap 的部分程式碼與教學內容由 AI 協助撰寫，上線前經過審查與測試。") +
     " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
     '<script src="/static/app.js" defer><\/script></body></html>';
 }
@@ -108,6 +108,7 @@ function home(o) {
       : ["image-to-pixel-art", "midjourney-pixel-art-fix", "pixel-art-mixels", "pico-8-palette-converter", "sprite-sheet-maker", "godot-4-spriteframes-import"].map((s) => '<li><a href="/' + s + '">' + GUIDES[s].en.h + "</a></li>").join("")) +
     '</ul><p><a href="' + href(o, "/guides") + '">' + t(o, "All guides", "所有教學") + "</a></p></section>" +
     '<section class="card"><h2>' + t(o, "Free vs Pro", "免費版 vs Pro") + "</h2>" + planTable(o) + "</section>" +
+    '<section class="card"><h2>' + t(o, "Who makes PixelSnap", "誰在做 PixelSnap") + "</h2><p>" + t(o, "PixelSnap is made and supported by an independent developer in Taiwan. No ads, no tracking cookies, no sign-up: your images stay in your browser. Questions or problems? Write to the address in the footer.", "PixelSnap 由台灣的獨立開發者製作與維護。沒有廣告、沒有追蹤 Cookie、不用註冊，圖片只留在你的瀏覽器裡。有問題請寫信到頁尾的信箱。") + "</p></section>" +
     '<section class="card faq"><h2>' + t(o, "FAQ", "常見問題") + "</h2>" +
     "<h3>" + t(o, "Are my images uploaded?", "圖片會被上傳嗎？") + "</h3><p>" + t(o, "No. All image processing happens in your browser. The server only counts exports (with irreversible hashes).", "不會。所有影像處理都在瀏覽器裡完成，伺服器只記錄匯出次數（不可還原的雜湊值）。") + "</p>" +
     "<h3>" + t(o, "Can I use the output commercially?", "轉出來的圖可以商用嗎？") + "</h3><p>" + t(o, "Yes, the output is yours, provided you have the rights to the input image.", "可以，輸出屬於你（前提是原圖你有權使用）。") + "</p>" +
@@ -139,7 +140,7 @@ function app(o) {
     '<label>' + t(o, "Animation FPS (Godot / Aseprite JSON)", "動畫 FPS（Godot／Aseprite JSON）") + '<input type="number" id="fps" min="1" max="60" value="10"></label></fieldset>' +
     '<button class="btn" id="export" disabled>' + t(o, "Export PNG", "匯出 PNG") + "</button>" +
     '<p class="msg" id="msg" role="status"></p>' +
-    "<details><summary>" + t(o, "Enter Pro license key", "輸入 Pro 授權碼") + '</summary><input id="lic" placeholder="' + t(o, "License key", "授權碼") + '" autocomplete="off"><button class="btn small" id="act">' + t(o, "Activate", "啟用") + '</button> <button class="btn small ghost" id="deact">' + t(o, "Remove", "移除") + "</button>" +
+    "<details><summary>" + t(o, "Enter Pro license key", "輸入 Pro 授權碼") + '</summary><input id="lic" aria-label="' + t(o, "License key", "授權碼") + '" placeholder="' + t(o, "License key", "授權碼") + '" autocomplete="off"><button class="btn small" id="act">' + t(o, "Activate", "啟用") + '</button> <button class="btn small ghost" id="deact">' + t(o, "Remove", "移除") + "</button>" +
     '<p class="hint"><a href="' + href(o, "/license") + '">' + t(o, "Lost your key or want to cancel?", "找不到授權碼或想取消訂閱？") + "</a></p></details>" +
     "</aside>" +
     '<section class="stage"><div class="view"><h2>' + t(o, "Original", "原圖") + '</h2><canvas id="src"></canvas></div><div class="view"><h2>' + t(o, "Pixel result", "像素結果") + ' <small id="dim"></small></h2><canvas id="out"></canvas></div>' +
@@ -149,7 +150,7 @@ function app(o) {
 function pricing(o) {
   const c = o.checkout || {};
   const btn = (plan, label) => c.provider && c[plan]
-    ? '<button class="btn buy" data-plan="' + plan + '">' + label + "</button>"
+    ? (c.provider === "polar" ? '<a class="btn buy" data-plan="' + plan + '" href="' + esc(c[plan]) + '" rel="noopener">' + label + "</a>" : '<button class="btn buy" data-plan="' + plan + '">' + label + "</button>")
     : '<button class="btn" disabled>' + t(o, "Coming soon", "即將開放") + "</button>";
   return layout(o, "/pricing", t(o, "Pricing – PixelSnap Pro", "定價｜PixelSnap Pro"),
     t(o, "PixelSnap is free for " + o.freeDaily + " exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 " + o.freeDaily + " 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。"),
@@ -159,10 +160,10 @@ function pricing(o) {
     '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div></div>" +
     (c.provider ? "" : '<p class="notice">' + t(o, "Checkout is not open yet. Everyone can use the free plan in the meantime.", "付款功能即將開放。目前所有人都可以使用免費版功能。") + "</p>") +
     '<section class="card faq"><h2>' + t(o, "Billing FAQ", "付款常見問題") + "</h2>" +
-    "<h3>" + t(o, "How do I get my license key?", "怎麼拿到授權碼？") + "</h3><p>" + t(o, "After paying you are sent back to PixelSnap, and the key is also in your receipt e-mail and the payment provider's customer portal. Paste it under “Enter Pro license key” in the tool. One key works on your own devices.", "付款後會回到 PixelSnap，授權碼也會出現在收據信與金流的客戶入口。在工具的「輸入 Pro 授權碼」貼上即可，同一組可用在你自己的裝置。") + "</p>" +
+    "<h3>" + t(o, "How do I get my license key?", "怎麼拿到授權碼？") + "</h3><p>" + t(o, "After paying you land on a PixelSnap confirmation page and Polar e-mails your license key to the address you paid with (usually within a minute; check spam). The key is also in the Polar customer portal under Benefits. Paste it under “Enter Pro license key” in the tool. One key works on your own devices.", "付款後會回到 PixelSnap 的確認頁，並由 Polar 把授權碼寄到你付款時填的信箱（通常一分鐘內，請也看垃圾信件匣）。授權碼也可在 Polar 客戶入口的「權益」找到。在工具的「輸入 Pro 授權碼」貼上即可，同一組可用在你自己的裝置。") + "</p>" +
     "<h3>" + t(o, "Lost the key, or want to cancel?", "授權碼不見了，或想取消？") + '</h3><p><a href="' + href(o, "/license") + '">' + t(o, "See the lost key & cancellation page", "請看找回授權碼與取消訂閱說明") + "</a>. " + t(o, "After cancelling, Pro keeps working until the end of the paid period.", "取消後，已付費期間結束前仍可使用 Pro。") + "</p>" +
     "<h3>" + t(o, "Who bills me?", "誰向我收款？") + "</h3><p>" + t(o, "Polar (polar.sh) is the merchant of record: it charges your card, issues the receipt, handles sales tax/VAT and hosts the customer portal. PixelSnap never sees your card details.", "由 Polar（polar.sh）擔任代收金流：向你的卡片收款、開立收據、處理營業稅／VAT，並提供客戶入口。PixelSnap 看不到你的卡片資料。") + "</p>" +
-    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + t(o, "Full refund within 7 days of your first purchase: e-mail us from the address you paid with. See the ", "首次購買 7 天內可申請全額退款：請用付款時的 e-mail 寫信給我們。詳見") + '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a>.</p></section>");
+    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + t(o, "Full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the ", "首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見") + '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a>.</p></section>");
 }
 
 function success(o) {
@@ -245,10 +246,12 @@ function terms(o) {
     "<li><b>" + t(o, "Your content", "你的內容") + "</b>: " + t(o, "you must own or have the right to use the images you process. Output belongs to you; we claim no rights.", "你須擁有或有權使用所處理的圖片。輸出屬於你，我們不主張任何權利。") + "</li>" +
     "<li><b>" + t(o, "Pro license", "Pro 授權") + "</b>: " + t(o, "a key is for the purchaser only, on their own devices. Do not share or resell it. We may disable keys that are abused.", "授權碼限購買者本人在自己的裝置使用，不得分享或轉售。發現濫用時我們得停用。") + "</li>" +
     "<li><b>" + t(o, "Subscriptions and cancellation", "訂閱與取消") + "</b>: " + t(o, "subscriptions renew automatically each period. Cancel any time in the payment provider's customer portal (see ", "訂閱依週期自動續訂，可隨時在金流的客戶入口取消（見") + '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a>" + t(o, "); Pro then ends at the end of the paid period.", "），已付期間結束時停止。") + "</li>" +
-    "<li><b>" + t(o, "Refunds", "退款") + "</b>: " + t(o, "full refund on request within 7 days of your first purchase (e-mail us from the address you paid with); the key stops working after the refund.", "首次購買後 7 天內可申請全額退款（請用付款時的 e-mail 寫信給我們）；退款後授權碼即失效。") + "</li>" +
+    "<li><b>" + t(o, "Refunds", "退款") + "</b>: " + t(o, "full refund on request within 7 days of your first purchase (e-mail us from the address you paid with). For yearly plans the same applies to each renewal: you can get a full refund within 7 days of the renewal charge. The key stops working after a refund.", "首次購買後 7 天內可申請全額退款（請用付款時的 e-mail 寫信給我們）。年繳方案在每次續訂扣款後 7 天內同樣可申請全額退款。退款後授權碼即失效。") + "</li>" +
+    "<li><b>" + t(o, "Payments", "付款") + "</b>: " + t(o, "Polar (polar.sh) is the merchant of record for PixelSnap Pro: it charges you, issues the receipt and handles sales tax/VAT. PixelSnap never sees your card details.", "PixelSnap Pro 的付款由 Polar（polar.sh）擔任代收金流（merchant of record）：由 Polar 向你收款、開立收據並處理營業稅／VAT。PixelSnap 看不到你的卡片資料。") + "</li>" +
+    "<li><b>" + t(o, "Purchases on itch.io", "在 itch.io 的購買") + "</b>: " + t(o, "products bought on itch.io (for example the Pixel Starter Kit) are processed by itch.io. To request a refund, e-mail us from the same address you used for the purchase.", "在 itch.io 購買的商品（例如 Pixel Starter Kit）由 itch.io 處理付款。要申請退款，請用購買時的同一個 e-mail 寫信給我們。") + "</li>" +
     "<li><b>" + t(o, "Disclaimer", "免責") + "</b>: " + t(o, "the service is provided “as is”. To the extent permitted by law we are not liable for indirect damages, and our total liability is limited to what you paid in the last 12 months.", "本服務依「現狀」提供。在法律允許範圍內，我們對間接損失不負責任，賠償上限為你過去 12 個月實際支付的金額。") + "</li>" +
     "<li><b>" + t(o, "Changes", "變更") + "</b>: " + t(o, "we may update these terms or prices and will post material changes here; periods already paid are not affected.", "我們可能更新條款或價格，重大變更會在本頁公告；已付費期間不受影響。") + "</li>" +
-    "<li><b>" + t(o, "Governing law", "準據法") + "</b>: " + t(o, "the laws of Taiwan (Republic of China).", "中華民國法律。") + "</li></ol></article>");
+    "<li><b>" + t(o, "Governing law", "準據法") + "</b>: " + t(o, "the laws of Taiwan (Republic of China), without limiting any mandatory consumer rights you have where you live.", "中華民國法律；但不限制你所在地法律強制給予消費者的權利。") + "</li></ol></article>");
 }
 
 // ---------- programmatic landing pages ----------
@@ -301,7 +304,7 @@ function notFound(o) {
 }
 
 export function renderPage(path, o) {
-  o = Object.assign({ origin: "", lang: "en", contact: "wuyoung877@gmail.com", freeDaily: 5, checkout: {}, manage: {} }, o || {});
+  o = Object.assign({ origin: "", lang: "en", contact: "wuyoung877" + "@gmail.com", freeDaily: 5, checkout: {}, manage: {} }, o || {});
   switch (path) {
     case "/": return home(o);
     case "/app": return app(o);
