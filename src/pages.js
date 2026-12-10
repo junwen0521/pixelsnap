@@ -16,6 +16,15 @@ const t = (o, en, zh) => (o.lang === "zh" ? zh : en);
 const href = (o, p) => localPath(o.lang, p);
 const UPDATED = "2026-12-10";
 
+
+const KIT_URL = "https://godot-pixel-starter.wuyoung877.workers.dev/";
+const KIT_SLUGS = ["godot-4-spriteframes-import", "pixel-art-integer-scaling", "sprite-sheet-maker"];
+// English only: the kit is sold in English. Contextual cross-sell for readers who are making a Godot game.
+function kitPromo(o) {
+  if (o.lang !== "en") return "";
+  return '<aside class="card ctabox"><h2>Starting a Godot 4 game?</h2><p><a href="' + KIT_URL + '" rel="noopener">Pixel Starter Kit</a> is a pixel-perfect 2D starter for Godot 4.4+: platformer and top-down controllers, save slots, settings with key rebinding, touch controls and about 135 automated tests. One-time US$12, royalty-free in unlimited commercial games. <a href="' + KIT_URL + '#demo" rel="noopener">Play the demo in your browser</a>.</p></aside>';
+}
+
 function layout(o, path, title, desc, body, extraHead) {
   const url = o.origin + href(o, path);
   const other = o.lang === "zh" ? "en" : "zh";
@@ -53,7 +62,8 @@ function layout(o, path, title, desc, body, extraHead) {
     '<a href="' + href(o, "/sprite-sheet-export") + '">' + t(o, "Engine export", "引擎匯出") + "</a> · " +
     '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a> · " +
     '<a href="' + href(o, "/privacy") + '">' + t(o, "Privacy", "隱私權政策") + "</a> · " +
-    '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a></p>" +
+    '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a> · " +
+    '<a href="https://godot-pixel-starter.wuyoung877.workers.dev/" rel="noopener">' + t(o, "More from us: Pixel Starter Kit for Godot", "我們的其他作品：Godot 像素起手套件") + "</a></p>" +
     "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
     " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
     '<script src="/static/app.js" defer><\/script></body></html>';
@@ -80,8 +90,8 @@ function planTable(o) {
 }
 
 function home(o) {
-  return layout(o, "/", t(o, "PixelSnap – Fix AI pixel art, convert images to pixel art, export sprite sheets", "PixelSnap｜AI 像素圖修復、圖片轉像素圖、精靈圖匯出"),
-    t(o, "Snap AI-generated 'fake' pixel art back onto a clean grid, limit it to a palette (PICO-8, Game Boy, NES, Endesga 32) and export sprite sheets with Aseprite JSON and Godot 4 SpriteFrames. Runs in your browser, nothing is uploaded.",
+  return layout(o, "/", t(o, "PixelSnap – Fix AI Pixel Art, Convert Images, Export Sprite Sheets", "PixelSnap｜AI 像素圖修復、圖片轉像素圖、精靈圖匯出"),
+    t(o, "Snap AI 'fake' pixel art back onto a clean grid, lock it to a palette (PICO-8, Game Boy, NES) and export Godot 4 and Aseprite sprite sheets. Runs in your browser.",
       "把 AI 生成的「假像素圖」吸附回乾淨網格、套用固定調色盤（PICO-8、Game Boy、NES、Endesga 32），並匯出附 Aseprite JSON 與 Godot 4 SpriteFrames 的精靈圖。瀏覽器內處理，不上傳。"),
     '<section class="hero"><h1>' + t(o, 'Turn AI "pixel art" into <span class="hl">real, game-ready</span> pixel art', '把 AI「像素風」圖片變成<span class="hl">真正能放進遊戲</span>的像素素材') + "</h1>" +
     "<p>" + t(o, "PixelSnap finds the real pixel grid in AI images (cells that are 12.6 px wide, drifting, JPEG-noisy), rebuilds the image one colour per cell, locks it to a palette and packs animation frames into a sprite sheet your engine can load.",
@@ -106,7 +116,7 @@ function home(o) {
 }
 
 function app(o) {
-  return layout(o, "/app", t(o, "Image to pixel art & AI pixel art fixer – online tool | PixelSnap", "線上圖片轉像素圖、AI 像素圖修復工具｜PixelSnap"),
+  return layout(o, "/app", t(o, "Image to Pixel Art & AI Pixel Art Fixer, Online | PixelSnap", "線上圖片轉像素圖、AI 像素圖修復工具｜PixelSnap"),
     t(o, "Upload an image, pick pixel width, palette and dithering, preview instantly and export PNG or a sprite sheet ZIP. Includes AI pixel art grid repair.", "上傳圖片，選擇像素寬度、調色盤與抖色，即時預覽並匯出 PNG 或精靈圖 ZIP，含 AI 像素圖網格修復。"), '<h1 class="sr">' + t(o, "Image to pixel art", "圖片轉像素圖") + '</h1><div class="app">' +
     '<aside class="panel">' +
     '<div class="plan" id="plan">' + t(o, "Loading plan…", "讀取方案中…") + "</div>" +
@@ -171,7 +181,7 @@ function success(o) {
 }
 
 function guide(o) {
-  if (o.lang !== "zh") return layout(o, "/ai-pixel-art-fix", "How to fix AI-generated pixel art (blurry pixels, off-grid, too many colours) | PixelSnap",
+  if (o.lang !== "zh") return layout(o, "/ai-pixel-art-fix", "How to Fix AI-Generated Pixel Art (Blurry, Off-Grid) | PixelSnap",
     "Why AI pixel art from Midjourney, GPT or Stable Diffusion looks wrong in a game engine, and how to snap it back to a real pixel grid with a fixed palette.",
     '<article class="card prose"><h1>How to fix AI-generated pixel art</h1>' +
     "<p>When you ask an image model for “pixel art” you get a normal 1024×1024 picture that only looks pixelated. Zoom in and the “pixels” are 11–13 screen pixels wide, not an integer size, their edges are blurred, the grid drifts across the image and one flat colour is really dozens of near-identical shades. Drop that into Godot or Unity and it shimmers when scaled, and palette swaps are impossible.</p>" +
@@ -191,7 +201,7 @@ function guide(o) {
 }
 
 function exportGuide(o) {
-  return layout(o, "/sprite-sheet-export", t(o, "Pixel art sprite sheet to Godot 4, Unity and Aseprite JSON | PixelSnap", "像素精靈圖匯入 Godot 4、Unity 與 Aseprite JSON｜PixelSnap"),
+  return layout(o, "/sprite-sheet-export", t(o, "Pixel Art Sprite Sheet to Godot 4, Unity, Aseprite JSON | PixelSnap", "像素精靈圖匯入 Godot 4、Unity 與 Aseprite JSON｜PixelSnap"),
     t(o, "What is inside a PixelSnap sprite sheet ZIP and how to import it into Godot 4 (SpriteFrames .tres), Unity (Sprite Editor grid slicing) and tools that read Aseprite JSON.", "PixelSnap 精靈圖 ZIP 裡有什麼，以及如何匯入 Godot 4（SpriteFrames .tres）、Unity（Sprite Editor 格狀切圖）和讀取 Aseprite JSON 的工具。"),
     '<article class="card prose"><h1>' + t(o, "Importing a PixelSnap sprite sheet", "匯入 PixelSnap 精靈圖") + "</h1>" +
     "<p>" + t(o, "A batch export downloads <code>pixelsnap_sheet.zip</code> with four files. All frames share one cell size, laid out left-to-right, top-to-bottom, with the padding you chose between cells and no border.", "批次匯出會下載 <code>pixelsnap_sheet.zip</code>，裡面有四個檔案。所有影格同樣大小，由左到右、由上到下排列，格與格之間是你選的 padding，外圍沒有邊框。") + "</p>" +
@@ -201,14 +211,14 @@ function exportGuide(o) {
     "<h2>Godot 4</h2><ol><li>" + t(o, "Copy the PNG and the .tres into the root of your project (<code>res://</code>). If you put them in a sub-folder, open the .tres in a text editor and change <code>path=\"res://pixelsnap_sheet.png\"</code>.", "把 PNG 和 .tres 放到專案根目錄（<code>res://</code>）。如果放在子資料夾，用文字編輯器把 .tres 裡的 <code>path=\"res://pixelsnap_sheet.png\"</code> 改成實際路徑。") + "</li><li>" + t(o, "Add an AnimatedSprite2D, set Sprite Frames to the .tres and press play.", "新增 AnimatedSprite2D，把 Sprite Frames 設成這個 .tres 即可播放。") + "</li><li>" + t(o, "Project Settings → Rendering → Textures → Canvas Textures → Default Texture Filter = Nearest.", "專案設定 → Rendering → Textures → Canvas Textures → Default Texture Filter = Nearest。") + "</li></ol>" +
     "<h2>Unity</h2><ol><li>" + t(o, "Import the PNG. Texture Type = Sprite (2D and UI), Sprite Mode = Multiple, Filter Mode = Point, Compression = None.", "匯入 PNG。Texture Type = Sprite (2D and UI)、Sprite Mode = Multiple、Filter Mode = Point、Compression = None。") + "</li><li>" + t(o, "Sprite Editor → Slice → Grid By Cell Size, then enter the Pixel Size and Padding from IMPORT-UNITY.txt (Offset 0, 0).", "Sprite Editor → Slice → Grid By Cell Size，填入 IMPORT-UNITY.txt 裡的 Pixel Size 與 Padding（Offset 0, 0）。") + "</li><li>" + t(o, "Unity has no built-in importer for JSON atlases; the JSON is only needed if you use a third-party Aseprite/TexturePacker JSON importer.", "Unity 沒有內建 JSON atlas 匯入；只有使用第三方 Aseprite／TexturePacker JSON 匯入工具時才需要 JSON。") + "</li></ol>" +
     '<p>' + t(o, "Step-by-step engine guides: ", "各引擎教學：") + '<a href="' + href(o, "/sprite-sheet-maker") + '">' + t(o, "sprite sheet maker", "精靈圖製作") + '</a>, <a href="' + href(o, "/godot-4-spriteframes-import") + '">Godot 4</a>' + (o.lang === "en" ? ', <a href="/unity-sprite-sheet-slicing">Unity</a>, <a href="/aseprite-json-sprite-sheet">Aseprite JSON</a>, <a href="/phaser-aseprite-atlas">Phaser</a>' : "") + '.</p>' +
-    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Make a sprite sheet", "製作精靈圖") + "</a></p></article>");
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Make a sprite sheet", "製作精靈圖") + "</a></p>" + kitPromo(o) + "</article>");
 }
 
 function licenseHelp(o) {
   const m = o.manage || {};
   const portal = m.url ? '<a class="btn" href="' + esc(m.url) + '" rel="noopener">' + t(o, "Open the customer portal", "開啟客戶入口") + "</a>" : "<p class=notice>" + t(o, "Checkout is not open yet, so there is no customer portal yet. When it opens this button will take you straight there.", "付款功能尚未開放，所以目前還沒有客戶入口；開放後這裡會有直接前往的按鈕。") + "</p>";
   return layout(o, "/license", t(o, "Lost license key or cancel subscription – PixelSnap", "找回授權碼與取消訂閱｜PixelSnap"),
-    t(o, "How to find a lost PixelSnap Pro license key, move it to a new device, or cancel your subscription.", "如何找回 PixelSnap Pro 授權碼、換裝置使用，或取消訂閱。"),
+    t(o, "How to find a lost PixelSnap Pro license key, use it on a new device, or cancel your subscription in the Polar customer portal.", "如何找回 PixelSnap Pro 授權碼、換裝置使用，或到 Polar 客戶入口取消訂閱。"),
     '<article class="card prose"><h1>' + t(o, "Lost key, new device, or cancel", "找回授權碼、換裝置、取消訂閱") + "</h1>" + portal +
     "<h2>" + t(o, "I lost my license key", "我的授權碼不見了") + "</h2><ol><li>" + t(o, "Search your mailbox for the receipt from the payment provider (sender: Polar, subject mentions PixelSnap). The key is in that e-mail.", "在信箱搜尋金流寄來的收據（寄件者 Polar，主旨含 PixelSnap），授權碼就在信裡。") + "</li><li>" + t(o, "Or open the customer portal above, sign in with the e-mail you paid with (you get a one-time sign-in code) and copy the key from your benefits/orders.", "或開啟上方客戶入口，用付款時的 e-mail 登入（會收到一次性登入碼），在權益／訂單裡複製授權碼。") + "</li><li>" + t(o, "Still stuck? E-mail ", "還是找不到？寫信到 ") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>" + t(o, " from the address you paid with and we will look it up.", "，請用付款時的 e-mail 寄出，我們會幫你查。") + "</li></ol>" +
     "<h2>" + t(o, "Using Pro on another device", "在其他裝置使用 Pro") + "</h2><p>" + t(o, "Paste the same key in the tool on the new device. A key is for one person; if it is used on more than 6 browsers in one day, new browsers are refused until the next day.", "在新裝置的工具裡貼上同一組授權碼即可。一組授權碼限本人使用；同一天在超過 6 個瀏覽器使用時，新的瀏覽器當天會被拒絕。") + "</p>" +
@@ -216,7 +226,7 @@ function licenseHelp(o) {
 }
 
 function privacy(o) {
-  return layout(o, "/privacy", t(o, "Privacy policy – PixelSnap", "隱私權政策｜PixelSnap"), t(o, "How PixelSnap handles your data.", "PixelSnap 如何處理你的資料。"),
+  return layout(o, "/privacy", t(o, "Privacy policy – PixelSnap", "隱私權政策｜PixelSnap"), t(o, "How PixelSnap handles your data: images stay in your browser, what is stored for the free daily limit, and how payments work.", "PixelSnap 如何處理你的資料：圖片只在瀏覽器內處理、免費額度如何計算，以及付款資料的處理方式。"),
     '<article class="card prose"><h1>' + t(o, "Privacy policy", "隱私權政策") + "</h1><p>" + t(o, "Last updated: ", "最後更新：") + UPDATED + "</p>" +
     "<p>" + t(o, "PixelSnap is run by an individual developer in Taiwan. Contact: ", "PixelSnap 由台灣的個人開發者經營。聯絡方式：") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p>" +
     "<h2>" + t(o, "Images", "圖片") + "</h2><p>" + t(o, "Images you open are processed only in your browser and are never sent to our server.", "你選擇的圖片只在瀏覽器中處理，不會傳送到我們的伺服器。") + "</p>" +
@@ -228,7 +238,7 @@ function privacy(o) {
 }
 
 function terms(o) {
-  return layout(o, "/terms", t(o, "Terms of service – PixelSnap", "服務條款｜PixelSnap"), t(o, "Terms for using PixelSnap.", "使用 PixelSnap 的條款。"),
+  return layout(o, "/terms", t(o, "Terms of service – PixelSnap", "服務條款｜PixelSnap"), t(o, "PixelSnap terms of service: Pro license, subscriptions and cancellation, 7-day refund, liability and governing law.", "PixelSnap 服務條款：Pro 授權、訂閱與取消、7 天退款、責任限制與準據法。"),
     '<article class="card prose"><h1>' + t(o, "Terms of service", "服務條款") + "</h1><p>" + t(o, "Last updated: ", "最後更新：") + UPDATED + "</p>" +
     "<p>" + t(o, "PixelSnap is operated by an individual developer in Taiwan (“we”). Contact: ", "PixelSnap 由台灣的個人開發者（下稱「我們」）經營。聯絡方式：") + '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p><ol>" +
     "<li><b>" + t(o, "Service", "服務內容") + "</b>: " + t(o, "an in-browser tool that converts images to pixel art, with a free and a paid Pro plan.", "在瀏覽器內把圖片轉換為像素圖的工具，分為免費版與付費 Pro 版。") + "</li>" +
@@ -270,7 +280,7 @@ function guidePage(o, slug) {
     body +
     '<h2>' + t(o, "FAQ", "常見問題") + "</h2>" + g.faq.map((f) => "<h3>" + esc(f[0]) + "</h3><p>" + f[1] + "</p>").join("") +
     (rel.length ? "<h2>" + t(o, "Related guides", "相關教學") + '</h2><ul class="rel">' + rel.map((s) => { const r = relLink(s); return '<li><a href="' + href(o, "/" + s) + '">' + esc(r[0]) + "</a><br><small>" + esc(r[1]) + "</small></li>"; }).join("") + "</ul>" : "") +
-    '<p class="ctabox"><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a> <small>" + t(o, "Free in your browser. Nothing is uploaded.", "瀏覽器內免費使用，圖片不會上傳。") + "</small></p></article>",
+    (KIT_SLUGS.includes(slug) ? kitPromo(o) : "") + '<p class="ctabox"><a class="btn" href="' + esc(cta) + '">' + esc(g.cta) + "</a> <small>" + t(o, "Free in your browser. Nothing is uploaded.", "瀏覽器內免費使用，圖片不會上傳。") + "</small></p></article>",
     ldGuide(o, path, g));
 }
 function guidesHub(o) {
@@ -279,8 +289,8 @@ function guidesHub(o) {
     if (!e) return "";
     return '<li><a href="' + href(o, "/" + s) + '">' + esc(e.h) + "</a><br><small>" + esc(e.d) + "</small></li>";
   }).join("");
-  return layout(o, "/guides", t(o, "Pixel art guides: AI pixel art fixes, palettes, sprite sheets, engine import | PixelSnap", "像素圖教學：AI 像素圖修復、調色盤、精靈圖與引擎匯入｜PixelSnap"),
-    t(o, "Practical guides for converting images to pixel art, fixing AI-generated pixel art, choosing palettes and dithering, and importing sprite sheets into Godot, Unity, Aseprite and Phaser.", "把圖片轉成像素圖、修復 AI 像素圖、選調色盤與抖色，以及把精靈圖匯入 Godot、Unity、Aseprite 與 Phaser 的實用教學。"),
+  return layout(o, "/guides", t(o, "Pixel Art Guides: AI Fixes, Palettes, Sprite Sheets | PixelSnap", "像素圖教學：AI 像素圖修復、調色盤、精靈圖與引擎匯入｜PixelSnap"),
+    t(o, "Practical guides: convert images to pixel art, fix AI-generated pixel art, pick palettes and dithering, and import sprite sheets into Godot, Unity, Aseprite and Phaser.", "把圖片轉成像素圖、修復 AI 像素圖、選調色盤與抖色，以及把精靈圖匯入 Godot、Unity、Aseprite 與 Phaser 的實用教學。"),
     '<article class="card prose"><h1>' + t(o, "Pixel art guides", "像素圖教學") + "</h1><p>" + t(o, "Every guide uses the free PixelSnap tool in your browser and gives concrete settings you can copy.", "每篇教學都使用瀏覽器裡的 PixelSnap 工具，並提供可直接套用的設定值。") + "</p>" +
     GROUPS.map((gr) => { const li = items(gr.slugs); return li ? "<h2>" + esc(gr[o.lang]) + '</h2><ul class="rel">' + li + "</ul>" : ""; }).join("") +
     '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + "</a></p></article>");
