@@ -22,7 +22,7 @@ const KIT_SLUGS = ["godot-4-spriteframes-import", "pixel-art-integer-scaling", "
 // English only: the kit is sold in English. Contextual cross-sell for readers who are making a Godot game.
 function kitPromo(o) {
   if (o.lang !== "en") return "";
-  return '<aside class="card ctabox"><h2>Starting a Godot 4 game?</h2><p><a href="' + KIT_URL + '" rel="noopener">Pixel Starter Kit</a> is a pixel-perfect 2D starter for Godot 4.4+: platformer and top-down controllers, save slots, settings with key rebinding, touch controls and about 135 automated tests. One-time US$12, royalty-free in unlimited commercial games. <a href="' + KIT_URL + '#demo" rel="noopener">Play the demo in your browser</a>.</p></aside>';
+  return '<aside class="card ctabox"><h2>Starting a Godot 4 game?</h2><p><a href="' + KIT_URL + '" rel="noopener">Pixel Starter Kit</a> is a pixel-perfect 2D starter for Godot 4.4+: platformer and top-down controllers, save slots, settings with key rebinding, touch controls and about 135 automated tests. One-time US$12, royalty-free in unlimited commercial games. <a href="' + KIT_URL + '#demo" rel="noopener">Play the demo in your browser</a>.</p><p>Free Godot 4 guides: <a href="' + KIT_URL + 'tutorials/coyote-time-jump-buffering-godot-4" rel="noopener">coyote time and jump buffering</a>, <a href="' + KIT_URL + 'tutorials/godot-4-pixel-perfect-settings" rel="noopener">pixel-perfect project settings</a>, <a href="' + KIT_URL + 'tutorials/godot-4-atomic-json-save-system" rel="noopener">crash-safe saves</a> and a <a href="' + KIT_URL + 'godot-jump-calculator" rel="noopener">jump and gravity calculator</a>.</p></aside>';
 }
 
 function layout(o, path, title, desc, body, extraHead) {
