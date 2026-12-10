@@ -655,8 +655,8 @@
       if (j.plan === "pro" && j.kind === "pass" && j.expires_at) {
         store.set("ps_pass_until", j.expires_at);
         var left = Date.parse(j.expires_at) - Date.now();
-        $("plan").innerHTML = F("Plan: <b>Pro pass</b> (ends {t})", "方案：<b>Pro 通行證</b>（{t} 結束）", { t: fmtTime(j.expires_at) }) +
-          (left < 864e5 ? ' · <a href="' + (PREFIXES[CUR] || "") + '/pricing">' + T("Keep Pro", "繼續使用 Pro") + "</a>" : "") + manage;
+        $("plan").innerHTML = F("Plan: <b>Pro pass</b> (ends {t}, your time)", "方案：<b>Pro 通行證</b>（{t} 結束，你的時區）", { t: fmtTime(j.expires_at) }) +
+          (left < 864e5 ? ' · <a href="' + (PREFIXES[CUR] || "") + '/pricing#monthly">' + T("Keep Pro", "繼續使用 Pro") + "</a> <small>" + T("(monthly plan; you get a new key)", "（月繳方案，會拿到新的授權碼）") + "</small>" : "") + manage;
       } else if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
       else {
         if (j.shared) msg(T("This key was used on too many browsers today; Pro is paused on this browser until tomorrow.", "這組授權碼今天在太多瀏覽器使用，這個瀏覽器的 Pro 暫停到明天。"));

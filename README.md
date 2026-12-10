@@ -61,9 +61,26 @@ A short one-time purchase for people who need one thing (a cross-stitch or bead 
 - `PASS_ENABLED=1`
 - `POLAR_CHECKOUT_URL_PASS` checkout link of the pass product (success URL `https://pixelsnap.wuyoung877.workers.dev/success?pass=1`)
 - `POLAR_PASS_BENEFIT_ID` id of the pass product's License Keys benefit (also lets the worker recognise pass keys)
-- optional `PASS_DAYS` (default 3, clamped to 2..14; must equal the benefit's expiry) and `PASS_PRICE_USD` (display only, default `3`)
+- `POLAR_BENEFIT_ID` id of the **Pro subscription's** License Keys benefit. **Required for the pass**: if it is missing, or equal to `POLAR_PASS_BENEFIT_ID`, the pass is not sold and pass keys are not recognised (a warning is logged once). Without it, while a pass benefit id is set, no Polar key is accepted as Pro either, so that a missing Pro benefit id cannot silently turn "any key of the organization" into Pro.
+- optional `PASS_DAYS` (default 3, clamped to 2..14; must equal the benefit's expiry) and `PASS_PRICE_USD` (display only, default `3`). **`PASS_PRICE_USD` must exactly match the price set on the Polar product** (same number, same currency); the site only displays it, Polar charges.
 
-How it works: the key is validated like every Polar key; a key of the pass benefit must carry an `expires_at` no more than 31 days away or it is refused (a mis-set benefit can never become a lifetime key); `expires_at` is re-checked on our side even while Polar's answer is cached; pass answers are cached 1 h instead of 6 h so a refund bites quickly; `/api/status` and `/api/license/activate` return `kind: "pass"`, and the tool shows "Pro pass (ends …)". With `PASS_ENABLED=1`, one-time orders arriving through the legacy Lemon Squeezy / Stripe webhooks become a `PASS_DAYS` pass (licenses.plan = `pass`) instead of a lifetime key. No Polar webhook and no schema change are needed. Tests: `node tests/pass.test.mjs` (unit, webhook, expiry, 6 locales) and `npm run test:pass-ui` (headless Chrome).
+How it works: the key is validated like every Polar key; a key of the pass benefit must carry an `expires_at` no further away than `PASS_DAYS` + 1 day or it is refused (a mis-set benefit can never become a long or lifetime key); `expires_at` is re-checked on our side even while Polar's answer is cached; pass answers are cached 1 h instead of 6 h so a refund bites quickly; `/api/status` and `/api/license/activate` return `kind: "pass"`, and the tool shows "Pro pass (ends …, your time)". The legacy Lemon Squeezy / Stripe webhooks are not involved: their one-time orders stay lifetime keys, and `grant()` never adds an expiry to a row whose `expires_at` is NULL. No Polar webhook and no schema change are needed. Tests: `node tests/pass.test.mjs` (unit, webhook, expiry, misconfiguration, 6 locales) and `npm run test:pass-ui` (headless Chrome).
+
+#### Launch checklist (all required before `PASS_ENABLED=1`)
+1. **One-time pricing only** on the pass product (no recurring price).
+2. Attach **only the pass benefit** to the pass product (not the Pro subscription benefit).
+3. The pass benefit's **expiry = `PASS_DAYS`** (3 days), counted from purchase.
+4. **No activation limit and no usage limit** on the pass benefit.
+5. Key **prefix is alphanumeric** (e.g. `PIXELPASS`).
+6. **Editing the expiry of a benefit affects keys already issued** (Polar re-applies it). Do not change it after launch without checking existing pass holders.
+7. Keep **"Revoke benefits on refunds"** on, so a refunded pass stops working.
+8. **Restrict existing discount codes to the subscription products** (or exclude the pass product), so a code meant for subscriptions cannot make the pass free or cheaper.
+9. **Sandbox test**: buy the pass in the Polar sandbox and check that the key's `benefit_id` is the pass benefit and that `expires_at` is about `PASS_DAYS` days after purchase; activate it on the site and see "Pro pass (ends …)".
+10. **Same tax display** on the pass checkout as on the US$4 plan (tax included / excluded shown the same way).
+11. **EU withdrawal consent**: add a **required checkbox custom field** to the pass checkout link: *"I want the pass to start now and understand I lose my right of withdrawal once it starts."* (Polar checkout links support custom fields; mark it required.)
+12. Set the Worker secrets `POLAR_CHECKOUT_URL_PASS`, `POLAR_PASS_BENEFIT_ID`, `POLAR_BENEFIT_ID`, then `PASS_ENABLED=1`.
+
+Refund wording on the site: a pass is refundable in full within 7 days of purchase if the key was never activated in PixelSnap, or does not work as described; "activated" means the key was entered and accepted in the tool. A pass whose key has been activated is not refundable, and this does not affect rights under consumer law.
 
 ### Lemon Squeezy / Stripe (legacy, still supported)
 `LEMONSQUEEZY_CHECKOUT_URL_MONTHLY|YEARLY`, `LEMONSQUEEZY_WEBHOOK_SECRET` (webhook `/api/webhooks/lemonsqueezy`), or

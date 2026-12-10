@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
 const PORT = Number(process.env.PASS_UI_PORT || 8812), BASE = "http://127.0.0.1:" + PORT, SHOTS = process.env.SHOTS || "";
-const penv = { PASS_ENABLED: "1", POLAR_ORGANIZATION_ID: "11111111-2222-4333-8444-555555555555", POLAR_CHECKOUT_URL_MONTHLY: "https://buy.polar.sh/m", POLAR_CHECKOUT_URL_YEARLY: "https://buy.polar.sh/y", POLAR_CHECKOUT_URL_PASS: "https://buy.polar.sh/p", POLAR_PASS_BENEFIT_ID: "bbbbbbbb-0000-4000-8000-000000000002" };
+const penv = { PASS_ENABLED: "1", POLAR_ORGANIZATION_ID: "11111111-2222-4333-8444-555555555555", POLAR_CHECKOUT_URL_MONTHLY: "https://buy.polar.sh/m", POLAR_CHECKOUT_URL_YEARLY: "https://buy.polar.sh/y", POLAR_CHECKOUT_URL_PASS: "https://buy.polar.sh/p", POLAR_PASS_BENEFIT_ID: "bbbbbbbb-0000-4000-8000-000000000002", POLAR_BENEFIT_ID: "aaaaaaaa-0000-4000-8000-000000000001" };
 const srv = spawn(process.execPath, [new URL("./dev-server.mjs", import.meta.url).pathname, String(PORT)], { env: { ...process.env, PS_DEV_ENV: JSON.stringify(penv) }, stdio: ["ignore", "ignore", "inherit"] });
 await new Promise((r) => setTimeout(r, 1500));
 const png = join(mkdtempSync(join(tmpdir(), "pspass-")), "t.png");
@@ -35,15 +35,17 @@ try {
   // plan line: 2.5 days left -> "Pro pass (ends ...)", no Keep Pro; 20 h left -> Keep Pro link to pricing
   let { page, ctx } = await open("/app", { seed: { ps_license: "PS-PASS-LONG-AAAA-AAAA" } });
   let plan = await page.$eval("#plan", (e) => e.innerHTML);
-  assert.match(plan, /Plan: <b>Pro pass<\/b> \(ends /); assert.doesNotMatch(plan, /Keep Pro/); await ctx.close();
+  assert.match(plan, /Plan: <b>Pro pass<\/b> \(ends [^)]*, your time\)/); assert.doesNotMatch(plan, /Keep Pro/); await ctx.close();
   ({ page, ctx } = await open("/app", { seed: { ps_license: "PS-PASS-SOON-AAAA-AAAA" } }));
-  plan = await page.$eval("#plan", (e) => e.innerHTML); assert.match(plan, /Keep Pro/); assert.equal(await page.$eval('#plan a[href="/pricing"]', (a) => a.textContent), "Keep Pro");
+  plan = await page.$eval("#plan", (e) => e.innerHTML); assert.match(plan, /Keep Pro/); assert.equal(await page.$eval('#plan a[href="/pricing#monthly"]', (a) => a.textContent), "Keep Pro");
+  assert.match(plan, /\(monthly plan; you get a new key\)/);
+  await page.click('#plan a[href="/pricing#monthly"]'); await page.waitForSelector("#monthly"); assert.equal(new URL(page.url()).hash, "#monthly");
   assert.equal(await page.evaluate(() => localStorage.getItem("ps_pass_until") !== null), true, "end time remembered for the ended message");
   await ctx.close();
   ({ page, ctx } = await open("/zh-tw/app", { seed: { ps_license: "PS-PASS-SOON-AAAA-AAAA" } }));
-  assert.match(await page.$eval("#plan", (e) => e.textContent), /Pro 通行證（.+結束）/); await ctx.close();
+  assert.match(await page.$eval("#plan", (e) => e.textContent), /Pro 通行證（.+結束，你的時區）/); await ctx.close();
   ({ page, ctx } = await open("/ja/app", { lang: "ja-JP", seed: { ps_license: "PS-PASS-LONG-AAAA-AAAA" } }));
-  assert.match(await page.$eval("#plan", (e) => e.textContent), /Proパス（.+に終了）/); await ctx.close();
+  assert.match(await page.$eval("#plan", (e) => e.textContent), /Proパス（.+に終了、お使いの時間帯）/); await ctx.close();
   // free user: plan line offers the pass; a Pro-format export attempt shows Upgrade + pass link
   ({ page, ctx } = await open("/app"));
   assert.equal(await page.$eval('#plan a[href="/pricing#pass"]', (a) => a.textContent), "or a 3-day pass, US$3");

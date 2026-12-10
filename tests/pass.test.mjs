@@ -98,37 +98,74 @@ console.log("ok   fail-closed on pass benefit without / with too-long expiry; pa
 // 5. only a pass benefit may carry the short expiry: pro benefit key with expires_at behaves as before
 keys["PIXELSNAP-PRO-EXP"] = { benefit_id: PRO_B, expires_at: iso(10 * 864e5) };
 r = await act("PIXELSNAP-PRO-EXP"); assert.equal(r.j.ok, true); assert.equal(r.j.kind, "pro");
-// no POLAR_BENEFIT_ID configured at all: Pro keys of any benefit still work, pass key still recognised and still needs an expiry
+// no POLAR_BENEFIT_ID while a pass benefit id is set = misconfiguration: nothing from Polar is trusted (neither the pass nor "any org key" as Pro)
 const NOBEN = { ...ON, POLAR_BENEFIT_ID: undefined };
-assert.equal((await act("PIXELSNAP-PRO-0001", NOBEN)).j.kind, "pro");
+assert.equal((await act("PIXELSNAP-PRO-0001", NOBEN)).s, 404, "missing POLAR_BENEFIT_ID + pass benefit: Pro key of the org is not accepted either");
 keys["PASS-NB-0001"] = { benefit_id: PASS_B, expires_at: iso(864e5) };
-assert.equal((await act("PASS-NB-0001", NOBEN)).j.kind, "pass");
-assert.equal((await act("PASS-FOREVER-1", NOBEN)).s, 404);
+assert.equal((await act("PASS-NB-0001", NOBEN)).s, 404, "pass key not recognised");
+assert.equal((await call("/api/checkout?plan=pass", {}, NOBEN)).s, 503, "pass not sold");
+assert.equal((await call("/api/status", {}, NOBEN)).j.pass_offer, undefined);
+// no pass configured at all: unchanged legacy behaviour, any key of the org counts as Pro
+const NOPASS = { ...base, POLAR_BENEFIT_ID: undefined };
+assert.equal((await act("PIXELSNAP-PRO-0001", NOPASS)).j.kind, "pro");
 console.log("ok   Pro keys unaffected by the pass benefit (with and without POLAR_BENEFIT_ID)");
 
-// 6. Lemon Squeezy / Stripe one-time orders: lifetime while the pass is off (unchanged), expiring pass while on
+// 6. Lemon Squeezy / Stripe one-time orders stay lifetime even with PASS_ENABLED=1 (the pass is a Polar product only); lifetime rows never get an expiry
 const LS = { ...ON, LEMONSQUEEZY_WEBHOOK_SECRET: "lssecret", POLAR_CHECKOUT_URL_MONTHLY: "", POLAR_CHECKOUT_URL_YEARLY: "" };
-const lsOrder = async (e, id, claim) => { const body = JSON.stringify({ meta: { event_name: "order_created", custom_data: { claim } }, data: { id, attributes: { status: "paid", user_email: "a@b.c", updated_at: "t" + id, first_order_item: {} } } });
+const lsOrder = async (e, id, claim, upd = "t" + id) => { const body = JSON.stringify({ meta: { event_name: "order_created", custom_data: { claim } }, data: { id, attributes: { status: "paid", user_email: "a@b.c", updated_at: upd, first_order_item: {} } } });
   return call("/api/webhooks/lemonsqueezy", { method: "POST", body, headers: { "x-signature": createHmac("sha256", "lssecret").update(body).digest("hex") } }, e); };
 const claimKey = async (e, claim) => (await call("/api/license/claim?claim=" + claim, {}, e)).j;
 let c = crypto.randomUUID(); assert.equal((await lsOrder({ ...LS, PASS_ENABLED: undefined }, "501", c)).s, 200);
-let k = await claimKey(LS, c); assert.equal(k.expires_at, null, "flag off: one-time order = lifetime, as before"); assert.equal(k.kind, "pro");
+let k = await claimKey(LS, c); assert.equal(k.expires_at, null, "flag off: one-time order = lifetime"); assert.equal(k.kind, "pro");
 c = crypto.randomUUID(); assert.equal((await lsOrder(LS, "502", c)).s, 200);
-k = await claimKey(LS, c); assert.equal(k.kind, "pass"); assert.equal(k.plan, "pro"); const left = Date.parse(k.expires_at) - Date.now(); assert.ok(left > 2.99 * 864e5 && left <= 3 * 864e5, "3 days");
-r = await act(k.key, LS); assert.equal(r.j.ok, true); assert.equal(r.j.kind, "pass"); assert.equal(r.j.provider, "pixelsnap");
-DB._db.prepare("UPDATE licenses SET expires_at = ? WHERE key = ?").run(ago(1000), k.key);
-assert.equal((await act(k.key, LS)).s, 404, "webhook-issued pass expires");
+k = await claimKey(LS, c); assert.equal(k.expires_at, null, "PASS_ENABLED=1: Lemon one-time order is still lifetime"); assert.equal(k.kind, "pro"); assert.equal(k.plan, "pro");
+// re-delivery of the same order (new updated_at) with the flag on must not add an expiry
+assert.equal((await lsOrder(LS, "502", c, "later")).s, 200);
+k = await claimKey(LS, c); assert.equal(k.expires_at, null, "lifetime row never gets an expiry");
+r = await act(k.key, LS); assert.equal(r.j.ok, true); assert.equal(r.j.kind, "pro");
 const SP = { ...ON, STRIPE_WEBHOOK_SECRET: "whsec_test" };
 const stripe = async (e, evt) => { const body = JSON.stringify(evt), ts = Math.floor(Date.now() / 1000); return call("/api/webhooks/stripe", { method: "POST", body, headers: { "stripe-signature": "t=" + ts + ",v1=" + createHmac("sha256", "whsec_test").update(ts + "." + body).digest("hex") } }, e); };
 c = crypto.randomUUID(); await stripe(SP, { id: "evt_p1", type: "checkout.session.completed", data: { object: { id: "cs_p1", payment_status: "paid", client_reference_id: c, customer_details: { email: "x@y.z" } } } });
-k = await claimKey(SP, c); assert.equal(k.kind, "pass"); assert.ok(Date.parse(k.expires_at) - Date.now() < 3.01 * 864e5);
+k = await claimKey(SP, c); assert.equal(k.kind, "pro"); assert.equal(k.expires_at, null, "PASS_ENABLED=1: Stripe one-time order is still lifetime");
 c = crypto.randomUUID(); await stripe(SP, { id: "evt_s1", type: "checkout.session.completed", data: { object: { id: "cs_s1", payment_status: "paid", subscription: "sub_9", client_reference_id: c, customer_details: { email: "x@y.z" } } } });
 k = await claimKey(SP, c); assert.equal(k.kind, "pro"); assert.ok(Date.parse(k.expires_at) - Date.now() > 34 * 864e5, "subscriptions keep their 35 days");
-console.log("ok   webhooks: one-time orders are lifetime while the pass is off, a PASS_DAYS pass while on; subscriptions untouched; expired webhook pass refused");
+console.log("ok   webhooks: Lemon/Stripe one-time orders stay lifetime with PASS_ENABLED=1; a lifetime row never gets an expiry; subscriptions untouched");
+
+// 6b. misconfiguration of the benefit ids (M1)
+keys["PASS-30D-0001"] = { benefit_id: PASS_B, expires_at: iso(30 * 864e5) };
+keys["PASS-5D-0001"] = { benefit_id: PASS_B, expires_at: iso(5 * 864e5) };
+keys["PASS-4D-0001"] = { benefit_id: PASS_B, expires_at: iso((4 - 0.01) * 864e5) };
+keys["OTHER-BEN-0001"] = { benefit_id: "cccccccc-0000-4000-8000-000000000003", expires_at: null };
+keys["PRO-SUB-0001"] = { benefit_id: PRO_B, expires_at: null };
+assert.equal((await act("PASS-30D-0001")).s, 404, "pass benefit with a 30-day expiry, PASS_DAYS=3: refused");
+assert.equal((await act("PASS-5D-0001")).s, 404, "5 days > 3 + 1: refused");
+assert.equal((await act("PASS-4D-0001")).j.kind, "pass", "just under 3 + 1 days: accepted");
+assert.equal((await act("PASS-30D-0001", { ...ON, PASS_DAYS: "30" })).s, 404, "PASS_DAYS is clamped to 14, so a 30-day expiry is still too long");
+assert.equal((await act("PASS-30D-0001", { ...ON, POLAR_PASS_BENEFIT_ID: PRO_B })).s, 404, "pass benefit id == Pro benefit id: a Pro subscription key is not turned into a pass");
+assert.equal((await act("PRO-SUB-0001", { ...ON, POLAR_PASS_BENEFIT_ID: PRO_B })).j.kind, "pro", "...it stays a normal Pro key");
+assert.equal((await call("/api/checkout?plan=pass", {}, { ...ON, POLAR_PASS_BENEFIT_ID: PRO_B })).s, 503);
+assert.equal((await act("OTHER-BEN-0001")).s, 404, "a key of some other benefit of the org is not Pro when the pass is configured");
+assert.equal((await act("PIXELSNAP-PRO-0001")).j.kind, "pro");
+keys["PASS-GOOD2-001"] = { benefit_id: PASS_B, expires_at: iso(2 * 864e5) };
+assert.equal((await act("PASS-GOOD2-001")).j.kind, "pass");
+// the misconfiguration warning is logged once per isolate (in a fresh process), not on every request
+{
+  const { execFileSync } = await import("node:child_process");
+  const snippet = 'const w = (await import(' + JSON.stringify(new URL("./load-worker.mjs", import.meta.url).href) + ')).default; const warns = []; console.warn = (m) => warns.push(String(m));' +
+    'const env = { POLAR_ORGANIZATION_ID: "o", POLAR_CHECKOUT_URL_MONTHLY: "m", PASS_ENABLED: "1", POLAR_CHECKOUT_URL_PASS: "u", POLAR_PASS_BENEFIT_ID: "p" };' +
+    'for (let i = 0; i < 3; i++) await w.fetch(new Request("https://t/api/checkout?plan=pass"), env);' +
+    'const env2 = { ...env, POLAR_BENEFIT_ID: "p" }; for (let i = 0; i < 3; i++) await w.fetch(new Request("https://t/api/checkout?plan=pass"), env2);' +
+    'console.log(JSON.stringify(warns));';
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", snippet], { encoding: "utf8" }).trim().split("\n").pop();
+  const warns = JSON.parse(out);
+  assert.equal(warns.filter((m) => /POLAR_BENEFIT_ID is not set/.test(m)).length, 1, "one warning for missing Pro benefit id");
+  assert.equal(warns.filter((m) => /equals POLAR_PASS_BENEFIT_ID/.test(m)).length, 1, "one warning for equal ids");
+}
+console.log("ok   misconfiguration: expiry cap PASS_DAYS+1, equal benefit ids, missing Pro benefit id, other-benefit keys, warnings once");
 
 // 7. pages in all six locales (copy placeholders filled, no English fallbacks, native strings present)
 MISSES.clear();
-const expect = { en: /Pro pass · 3 days[\s\S]*US\$3<small class="once">one-time/, zh: /Pro 通行證・3 天[\s\S]*US\$3<small class="once">一次付清/, ja: /Proパス・3日間[\s\S]*US\$3<small class="once">1回払い/, es: /Pase Pro · 3 días[\s\S]*US\$3<small class="once">pago único/, pt: /Passe Pro · 3 dias[\s\S]*US\$3<small class="once">pagamento único/, de: /Pro-Pass · 3 Tage[\s\S]*US\$3<small class="once">einmalig/ };
+const expect = { en: /Pro pass · 3 days[\s\S]*US\$3<small class="once">one-time/, zh: /Pro 通行證・3 天[\s\S]*US\$3<small class="once">一次付清/, ja: /Proパス・3日間[\s\S]*US\$3<small class="once">買い切り（1回払い）/, es: /Pase Pro · 3 días[\s\S]*US\$3<small class="once">pago único/, pt: /Passe Pro · 3 dias[\s\S]*US\$3<small class="once">pagamento único/, de: /Pro-Pass · 3 Tage[\s\S]*US\$3<small class="once">einmalig/ };
 for (const l of ALL) {
   const t = (await call(localPath(l, "/pricing"), {}, ON)).txt;
   assert.match(t, expect[l], l + " pass card");
@@ -147,11 +184,27 @@ const t7 = (await call("/de/pricing", {}, { ...ON, PASS_DAYS: "7", PASS_PRICE_US
 // refund and terms wording is honest about a used pass; license help says there is nothing to cancel
 for (const l of ["en", "zh"]) {
   const pr = (await call(localPath(l, "/pricing"), {}, ON)).txt, tm = (await call(localPath(l, "/terms"), {}, ON)).txt, lc = (await call(localPath(l, "/license"), {}, ON)).txt;
-  assert.match(pr, l === "en" ? /a pass that has been used is not refundable/ : /已使用過的通行證不退款/); assert.match(tm, l === "en" ? /does not renew/ : /不會自動續約/); assert.match(lc, l === "en" ? /nothing to cancel/ : /不需要取消/);
+  assert.match(pr, l === "en" ? /A pass whose key has been activated is not refundable/ : /授權碼已啟用的通行證不退款/); assert.match(tm, l === "en" ? /does not renew/ : /不會自動續約/); assert.match(lc, l === "en" ? /nothing to cancel/ : /不需要取消/);
 }
 assert.match((await call("/", {}, ON)).txt, /"name":"Pro pass \(3 days, one-time\)"/, "structured data lists the pass offer");
 assert.doesNotMatch((await call("/", {}, OFF)).txt, /Pro pass/);
 assert.ok(renderPage("/pricing", { origin: "https://x", lang: "en" }), "renderPage works without pass opts (other tests call it this way)");
+// card order: Free, Pro monthly, Pro yearly, Pro pass
+{
+  const pr = (await call("/pricing", {}, ON)).txt;
+  const pos = ["<h2>Free</h2>", "<h2>Pro monthly</h2>", "<h2>Pro yearly</h2>", 'id="pass"'].map((s) => pr.indexOf(s));
+  assert.ok(pos.every((x) => x >= 0) && pos[0] < pos[1] && pos[1] < pos[2] && pos[2] < pos[3], "card order Free, Monthly, Yearly, Pass: " + pos);
+  assert.match(pr, /id="monthly"/, "monthly card has an anchor for the Keep Pro link");
+  assert.match(pr, /Includes cross-stitch & bead chart PDFs and colour CSV/);
+  assert.match(pr, /Buying a second pass does not add days/);
+  assert.match(pr, /Subscriptions: full refund within 7 days of your first purchase/);
+  assert.match(pr, /This does not affect your rights under consumer law/);
+  const tm = (await call("/terms", {}, ON)).txt; assert.match(tm, /Subscriptions: full refund on request/); assert.match(tm, /never activated in PixelSnap/);
+  for (const l of ["ja", "es", "pt", "de"]) { const x = (await call(localPath(l, "/pricing"), {}, ON)).txt; assert.doesNotMatch(x, /Subscriptions: full refund|Pro pass: full refund within 7 days if the key was never used/, l + " refund text translated"); }
+  const lbl = (s) => (s.match(/Open the tool<\/a> <a[^>]*>([^<]*)<\/a>/) || [])[1];
+  assert.equal(lbl((await call("/success?pass=1", {}, ON)).txt), "Lost key", "pass success page: only Lost key");
+  assert.equal(lbl((await call("/success", {}, ON)).txt), "Lost key / cancel");
+}
 console.log("ok   pages: 6 locales have the pass card, success note, craft-guide box, meta description; terms/license/refund wording; JSON-LD; no untranslated strings");
 
 // 8. client script wiring (static checks; behaviour is covered by tests/ui.test.mjs)
