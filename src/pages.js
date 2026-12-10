@@ -64,7 +64,7 @@ function layout(o, path, title, desc, body, extraHead) {
     '<a href="' + href(o, "/privacy") + '">' + t(o, "Privacy", "隱私權政策") + "</a> · " +
     '<a href="' + href(o, "/terms") + '">' + t(o, "Terms", "服務條款") + "</a> · " +
     '<a href="https://godot-pixel-starter.wuyoung877.workers.dev/" rel="noopener">' + t(o, "More from us: Pixel Starter Kit for Godot", "我們的其他作品：Godot 像素起手套件") + "</a></p>" +
-    "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") + " " + t(o, "Parts of PixelSnap’s code and guides were written with AI assistance, then reviewed and tested before release.", "PixelSnap 的部分程式碼與教學內容由 AI 協助撰寫，上線前經過審查與測試。") +
+    "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
     " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
     '<script src="/static/app.js" defer><\/script></body></html>';
 }
