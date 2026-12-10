@@ -55,42 +55,64 @@ function manageInfo(env) {
 }
 const contactOf = (env) => env.CONTACT_EMAIL || DEFAULT_CONTACT;
 
+// ---------- Pro pass: a one-time purchase that unlocks Pro for a few days (no renewal) ----------
+// Sold only when every piece is configured AND PASS_ENABLED=1, so the pass can be shipped dark and switched on later:
+//   PASS_ENABLED=1, POLAR_CHECKOUT_URL_PASS (checkout link of the one-time product), POLAR_PASS_BENEFIT_ID (its own License Keys benefit,
+//   with Expires = PASS_DAYS days), optional PASS_DAYS (default 3, 2..14) and PASS_PRICE_USD (display only, default "3").
+// The expiry itself is enforced twice: Polar stops validating the key after its expires_at, and polarLicense() re-checks expires_at locally.
+// Keys of the pass benefit without an expiry (or with one longer than PASS_MAX_DAYS) are refused, so a mis-set benefit can never become a lifetime key.
+const PASS_MAX_DAYS = 31;
+const passDays = (env) => { const n = parseInt(env.PASS_DAYS || "3", 10); return Number.isFinite(n) ? Math.max(2, Math.min(14, n)) : 3; };
+const passPrice = (env) => (/^\d{1,3}(\.\d{1,2})?$/.test(env.PASS_PRICE_USD || "") ? env.PASS_PRICE_USD : "3");
+function passConfig(env) {
+  if (env.PASS_ENABLED !== "1" || !env.POLAR_CHECKOUT_URL_PASS || !env.POLAR_PASS_BENEFIT_ID) return null;
+  if (checkoutConfig(env).provider !== "polar" || !env.POLAR_ORGANIZATION_ID) return null;
+  return { url: env.POLAR_CHECKOUT_URL_PASS, days: passDays(env), price: passPrice(env) };
+}
+const passExpiryOk = (exp) => { const t = Date.parse(exp || ""); return Number.isFinite(t) && t - Date.now() <= PASS_MAX_DAYS * 864e5 + 36e5; };
+// A one-time order (Lemon Squeezy / Stripe webhooks) becomes a Pro pass instead of a lifetime key while the pass is switched on.
+const oneTimeExpiry = (env) => (env.PASS_ENABLED === "1" ? new Date(Date.now() + passDays(env) * 864e5).toISOString() : null);
+
 // ---------- license / plan ----------
 const PS_KEY = /^PS-[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/;
 async function psLicense(env, key) {
   const row = await env.DB.prepare("SELECT key, plan, status, expires_at FROM licenses WHERE key = ?").bind(key).first();
   if (!row || row.status !== "active") return null;
   if (row.expires_at && Date.parse(row.expires_at) < Date.now()) return null;
-  return { plan: row.plan, expires_at: row.expires_at, provider: "pixelsnap" };
+  return { plan: row.plan === "pass" ? "pro" : row.plan, expires_at: row.expires_at, provider: "pixelsnap", kind: row.plan === "pass" ? "pass" : "pro" };
 }
 // Polar license keys (benefit "License Keys" on the Pro product). Polar revokes the key when the
 // subscription ends, so validating it is enough; results are cached in D1 for 6 hours.
-const POLAR_FRESH_MS = 6 * 3600e3, POLAR_GRACE_MS = 3 * 864e5;
+const POLAR_FRESH_MS = 6 * 3600e3, POLAR_PASS_FRESH_MS = 3600e3, POLAR_GRACE_MS = 3 * 864e5; // pass keys are re-checked hourly (a refund should bite quickly)
 async function polarLicense(env, key) {
   if (!env.POLAR_ORGANIZATION_ID) return null;
   const h = await sha256("polar|" + key);
-  const row = await env.DB.prepare("SELECT status, expires_at, checked_at FROM ext_licenses WHERE key_hash = ?").bind(h).first();
-  const ok = (r) => r && r.status === "granted" && !(r.expires_at && Date.parse(r.expires_at) < Date.now())
-    ? { plan: "pro", expires_at: r.expires_at || null, provider: "polar" } : null;
-  if (row && Date.now() - Date.parse(row.checked_at) < POLAR_FRESH_MS) return ok(row);
-  let status = "invalid", exp = null;
+  const row = await env.DB.prepare("SELECT status, expires_at, checked_at, provider FROM ext_licenses WHERE key_hash = ?").bind(h).first();
+  const ok = (r, kind) => r && r.status === "granted" && !(r.expires_at && Date.parse(r.expires_at) < Date.now())
+    ? { plan: "pro", expires_at: r.expires_at || null, provider: "polar", kind: (kind || (r.provider === "polar-pass" ? "pass" : "pro")) } : null;
+  if (row && Date.now() - Date.parse(row.checked_at) < (row.provider === "polar-pass" ? POLAR_PASS_FRESH_MS : POLAR_FRESH_MS)) return ok(row);
+  let status = "invalid", exp = null, isPass = false;
   try {
     const body = { key, organization_id: env.POLAR_ORGANIZATION_ID };
-    if (env.POLAR_BENEFIT_ID) body.benefit_id = env.POLAR_BENEFIT_ID;
+    if (env.POLAR_BENEFIT_ID && !env.POLAR_PASS_BENEFIT_ID) body.benefit_id = env.POLAR_BENEFIT_ID; // with a pass benefit too, the benefit is checked below
     const r = await fetch((env.POLAR_API_BASE || "https://api.polar.sh") + "/v1/customer-portal/license-keys/validate", {
       method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
     if (r.status === 200) {
       const j = await r.json();
-      if (j.organization_id === env.POLAR_ORGANIZATION_ID && (!env.POLAR_BENEFIT_ID || j.benefit_id === env.POLAR_BENEFIT_ID)) { status = j.status || "invalid"; exp = j.expires_at || null; }
+      isPass = !!env.POLAR_PASS_BENEFIT_ID && j.benefit_id === env.POLAR_PASS_BENEFIT_ID;
+      if (j.organization_id === env.POLAR_ORGANIZATION_ID && (isPass || !env.POLAR_BENEFIT_ID || j.benefit_id === env.POLAR_BENEFIT_ID)) {
+        status = j.status || "invalid"; exp = j.expires_at || null;
+        if (isPass && !passExpiryOk(exp)) status = "invalid"; // fail closed: a pass key must carry a short expiry
+      }
     } else if (r.status >= 500 || r.status === 429) throw new Error("polar " + r.status);
   } catch (e) {
     // Polar unreachable: keep a recently confirmed key working for up to 3 days
     return row && Date.now() - Date.parse(row.checked_at) < POLAR_GRACE_MS ? ok(row) : null;
   }
   if (status === "granted" || row)
-    await env.DB.prepare("INSERT INTO ext_licenses (key_hash, provider, status, expires_at, checked_at) VALUES (?, 'polar', ?, ?, ?) ON CONFLICT(key_hash) DO UPDATE SET status = excluded.status, expires_at = excluded.expires_at, checked_at = excluded.checked_at")
-      .bind(h, status, exp, new Date().toISOString()).run();
-  return ok({ status, expires_at: exp });
+    await env.DB.prepare("INSERT INTO ext_licenses (key_hash, provider, status, expires_at, checked_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(key_hash) DO UPDATE SET provider = excluded.provider, status = excluded.status, expires_at = excluded.expires_at, checked_at = excluded.checked_at")
+      .bind(h, isPass ? "polar-pass" : "polar", status, exp, new Date().toISOString()).run();
+  return ok({ status, expires_at: exp }, isPass ? "pass" : "pro");
 }
 // Light anti-sharing: a key seen on too many browsers in one day stops working for new browsers that day.
 async function deviceAllowed(env, key, device) {
@@ -145,10 +167,11 @@ const sharedErr = () => json({ error: "license_shared", message: "This license k
 async function apiStatus(req, env) {
   const lic = await getLicense(env, req.headers.get("x-license"), validDevice(req));
   const cfg = checkoutConfig(env), manage = manageInfo(env);
+  const pass = passConfig(env);
   const common = { checkout: !!cfg.provider, provider: cfg.provider, manage: manage.url, contact: contactOf(env) };
-  if (lic && !lic.shared) return json({ plan: "pro", expires_at: lic.expires_at, limits: PRO_LIMITS, remaining: null, ...common });
+  if (lic && !lic.shared) return json({ plan: "pro", kind: lic.kind || "pro", expires_at: lic.expires_at, limits: PRO_LIMITS, remaining: null, ...common });
   const remaining = await remainingFor(env, await subjectsFor(req, env));
-  return json({ plan: "free", shared: !!(lic && lic.shared), limits: { ...FREE_LIMITS, dailyExports: FREE_DAILY_EXPORTS, palettes: FREE_PALETTES }, remaining, resetAt: nextResetIso(), ...common });
+  return json({ plan: "free", shared: !!(lic && lic.shared), limits: { ...FREE_LIMITS, dailyExports: FREE_DAILY_EXPORTS, palettes: FREE_PALETTES }, remaining, resetAt: nextResetIso(), ...(pass ? { pass_offer: { days: pass.days, price_usd: pass.price } } : {}), ...common });
 }
 
 async function apiExport(req, env) {
@@ -199,11 +222,16 @@ async function apiActivate(req, env) {
   const lic = await getLicense(env, key, validDevice(req));
   if (lic && lic.shared) return sharedErr();
   if (!lic) return json({ ok: false, error: "invalid_or_expired" }, 404);
-  return json({ ok: true, plan: lic.plan, expires_at: lic.expires_at, provider: lic.provider });
+  return json({ ok: true, plan: lic.plan, kind: lic.kind || "pro", expires_at: lic.expires_at, provider: lic.provider });
 }
 
 async function apiCheckout(url, env) {
   const cfg = checkoutConfig(env);
+  if (url.searchParams.get("plan") === "pass") {
+    const pass = passConfig(env);
+    if (!pass) return json({ comingSoon: true, message: "The Pro pass is not available" }, 503);
+    return json({ provider: "polar", url: pass.url, kind: "pass" });
+  }
   const plan = url.searchParams.get("plan") === "yearly" ? "yearly" : "monthly";
   const target = cfg[plan];
   if (!cfg.provider || !target) return json({ comingSoon: true, message: "Checkout is coming soon / 付款功能即將開放" }, 503);
@@ -220,7 +248,7 @@ async function apiClaim(url, env) {
   if (!/^[0-9a-f-]{36}$/.test(claim)) return json({ error: "bad_claim" }, 400);
   const row = await env.DB.prepare("SELECT key, plan, expires_at FROM licenses WHERE claim = ? AND status = 'active'").bind(claim).first();
   if (!row) return json({ pending: true }, 404);
-  return json({ key: row.key, plan: row.plan, expires_at: row.expires_at });
+  return json({ key: row.key, plan: row.plan === "pass" ? "pro" : row.plan, kind: row.plan === "pass" ? "pass" : "pro", expires_at: row.expires_at });
 }
 
 async function seenEvent(env, id) {
@@ -260,8 +288,8 @@ async function webhookLemon(req, env) {
   } else if (name === "subscription_expired") {
     await revoke(env, "lemonsqueezy", "sub_" + data.id);
   } else if (name === "order_created" && a.status === "paid" && !a.first_order_item?.subscription_id) {
-    // one-time purchase = lifetime
-    await grant(env, { provider: "lemonsqueezy", externalId: "order_" + data.id, email: a.user_email, claim, plan: "pro", expiresAt: null });
+    // one-time purchase = lifetime, or a Pro pass (expires) while the pass is switched on
+    await grant(env, { provider: "lemonsqueezy", externalId: "order_" + data.id, email: a.user_email, claim, plan: env.PASS_ENABLED === "1" ? "pass" : "pro", expiresAt: oneTimeExpiry(env) });
   } else if (name === "order_refunded") {
     await revoke(env, "lemonsqueezy", "order_" + data.id);
   }
@@ -282,8 +310,8 @@ async function webhookStripe(req, env) {
   if (evt.type === "checkout.session.completed" && o.payment_status === "paid") {
     const ext = o.subscription ? "sub_" + o.subscription : "cs_" + o.id;
     // subscriptions: give 35 days, renewed by invoice.paid
-    const exp = o.subscription ? new Date(Date.now() + 35 * 864e5).toISOString() : null;
-    await grant(env, { provider: "stripe", externalId: ext, email: o.customer_details?.email, claim: o.client_reference_id, plan: "pro", expiresAt: exp });
+    const exp = o.subscription ? new Date(Date.now() + 35 * 864e5).toISOString() : oneTimeExpiry(env); // one-time = lifetime, or a Pro pass while it is switched on
+    await grant(env, { provider: "stripe", externalId: ext, email: o.customer_details?.email, claim: o.client_reference_id, plan: !o.subscription && env.PASS_ENABLED === "1" ? "pass" : "pro", expiresAt: exp });
   } else if (evt.type === "invoice.paid" && o.subscription) {
     const end = o.lines?.data?.[0]?.period?.end;
     const exp = new Date(((end || Date.now() / 1000 + 35 * 86400) + 3 * 86400) * 1000).toISOString();
@@ -349,7 +377,8 @@ export default {
       if (p === "/" + INDEXNOW_KEY + ".txt") return new Response(INDEXNOW_KEY, { headers: { "content-type": "text/plain; charset=utf-8" } });
       if (p === "/favicon.svg" || p === "/favicon.ico") return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#1d1b2e"/><rect x="1" y="1" width="3" height="3" fill="#ff5d8f"/><rect x="4" y="4" width="3" height="3" fill="#43d9ad"/><rect x="4" y="1" width="3" height="3" fill="#ffd166"/></svg>', { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
       const { lang, page } = splitLocale(p);
-      const opts = { origin, lang, checkout: checkoutConfig(env), manage: manageInfo(env), contact: contactOf(env), freeDaily: FREE_DAILY_EXPORTS };
+      const opts = { origin, lang, checkout: checkoutConfig(env), manage: manageInfo(env), contact: contactOf(env), freeDaily: FREE_DAILY_EXPORTS, pass: passConfig(env),
+        passSuccess: page === "/success" && url.searchParams.get("pass") === "1" && env.POLAR_PASS_BENEFIT_ID ? passDays(env) : 0 }; // the note stays available to buyers even if the sale is switched off later
       const html = renderPage(page, opts);
       if (!html) return new Response(renderPage("/404", opts), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...(await securityHeaders()) } });
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120", ...(await securityHeaders()) } });

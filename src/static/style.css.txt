@@ -40,3 +40,5 @@ pre{background:#16141f;border:1px solid #2f2b4a;border-radius:8px;padding:12px;o
 .guide table.cmp td,.guide table.cmp th{vertical-align:top}
 
 .panel{min-width:0}.panel select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.price small.once{margin-left:6px}.grid4{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}.price .btn.buy{display:inline-block}
+.passbox{margin:12px 0;padding:12px 16px;border:1px solid #43d9ad;border-top:1px solid #43d9ad}.passbox p{margin:0}

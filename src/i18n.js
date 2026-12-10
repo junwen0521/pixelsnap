@@ -1,6 +1,7 @@
 // PixelSnap locales + string tables. (c) 2026 張俊文, MIT License.
 // English lives at the root (x-default); every other language under its own prefix.
 import { ROWS, CLIENT_ROWS } from "./i18n-strings.js";
+import "./i18n-pass.js"; // adds the Pro pass strings to ROWS / CLIENT_ROWS before the tables are built
 
 export const LOCALES = [
   { code: "en", prefix: "", hreflang: "en", html: "en", og: "en_US", ld: "en", name: "English" },

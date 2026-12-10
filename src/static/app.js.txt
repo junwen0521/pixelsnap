@@ -645,17 +645,26 @@
   }
 
   function msg(t) { $("msg").textContent = t; }
+  var passOffer = null; // { days, price_usd } while the one-time Pro pass is on sale
+  function passUrl() { return (PREFIXES[CUR] || "") + "/pricing#pass"; }
   function refreshStatus() {
     return api("/api/status").then(function (j) {
       isPro = j.plan === "pro"; updateFormat();
+      passOffer = j.pass_offer || null;
       var manage = ' · <a href="' + (ZH ? "/zh-tw/license" : "/license") + '">' + T("Manage / lost key", "管理／找回授權碼") + "</a>";
-      if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
+      if (j.plan === "pro" && j.kind === "pass" && j.expires_at) {
+        store.set("ps_pass_until", j.expires_at);
+        var left = Date.parse(j.expires_at) - Date.now();
+        $("plan").innerHTML = F("Plan: <b>Pro pass</b> (ends {t})", "方案：<b>Pro 通行證</b>（{t} 結束）", { t: fmtTime(j.expires_at) }) +
+          (left < 864e5 ? ' · <a href="' + (PREFIXES[CUR] || "") + '/pricing">' + T("Keep Pro", "繼續使用 Pro") + "</a>" : "") + manage;
+      } else if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
       else {
         if (j.shared) msg(T("This key was used on too many browsers today; Pro is paused on this browser until tomorrow.", "這組授權碼今天在太多瀏覽器使用，這個瀏覽器的 Pro 暫停到明天。"));
+        else if (license && passEnded()) msg(T("Your Pro pass has ended. You can still export PNG with the free settings, or get Pro again.", "Pro 通行證已到期。用免費設定仍可匯出 PNG，或再次購買 Pro。"));
         else if (license) msg(T("License key invalid or expired; you are on the free plan.", "授權碼無效或已過期，已改回免費版"));
         $("plan").innerHTML = F("Plan: Free · <b>{n}</b> exports left today", "方案：免費 · 今日剩 <b>{n}</b> 次匯出", { n: j.remaining }) +
           (j.resetAt ? '<br><small>' + F("Resets {t} (your time)", "重置時間：{t}（你的時區）", { t: fmtTime(j.resetAt) }) + "</small>" : "") +
-          ' · <a href="' + (PREFIXES[CUR] || "") + "/pricing" + '">' + T("Upgrade", "升級 Pro") + "</a>";
+          ' · <a href="' + (PREFIXES[CUR] || "") + "/pricing" + '">' + T("Upgrade", "升級 Pro") + "</a>" + passLink(" · ");
       }
     }).catch(function () { $("plan").textContent = T("Cannot reach the server.", "無法連線到伺服器"); });
   }
@@ -669,7 +678,13 @@
   var PRO_NAMES = { width: function (d) { return F("output width over 64 px (yours: {w} px)", "輸出寬度超過 64 px（目前 {w} px）", { w: d.w }); }, height: function (d) { return F("image height over {h} px", "圖片高度超過 {h} px", { h: 512 }); }, scale: T("upscale over ×4", "放大超過 ×4"), spritesheet: T("sprite sheet batch", "精靈圖批次"), palette: T("this palette", "這個調色盤"), dither: T("Floyd–Steinberg dithering", "Floyd–Steinberg 抖色") };
   function proName(f, d) { var n = PRO_NAMES[f]; return typeof n === "function" ? n(d) : (n || f); }
   // a message with a link to the localized pricing page (paywall and daily-limit messages)
-  function msgUp(text) { var m = $("msg"); m.textContent = text + " "; var a = document.createElement("a"); a.href = (PREFIXES[CUR] || "") + "/pricing"; a.textContent = T("Upgrade", "升級 Pro"); m.appendChild(a); }
+  function msgUp(text) {
+    var m = $("msg"); m.textContent = text + " "; var a = document.createElement("a"); a.href = (PREFIXES[CUR] || "") + "/pricing"; a.textContent = T("Upgrade", "升級 Pro"); m.appendChild(a);
+    if (passOffer) { var b = document.createElement("a"); b.href = passUrl(); b.textContent = F("or a {d}-day pass, US${p}", "或 {d} 日通行證 US${p}", { d: passOffer.days, p: passOffer.price_usd }); m.appendChild(document.createTextNode(" · ")); m.appendChild(b); }
+  }
+  function passLink(sep) { return passOffer ? sep + '<a href="' + passUrl() + '">' + F("or a {d}-day pass, US${p}", "或 {d} 日通行證 US${p}", { d: passOffer.days, p: passOffer.price_usd }) + "</a>" : ""; }
+  // a key that was a Pro pass and is past its end time: say so once instead of the generic "invalid or expired"
+  function passEnded() { var u = store.get("ps_pass_until"); if (!u || Date.parse(u) > Date.now() || store.get("ps_pass_msg") === u) return false; store.set("ps_pass_msg", u); return true; }
 
   // ---------------- export format picker (PNG is free; the others are Pro and are decided by /api/export) ----------------
   var FMT_SHORT = { png: "PNG", svg: "SVG", indexed: "PNG (indexed)", palette: "GPL · HEX · PAL", stitch: "PDF", bead: "PDF", csv: "CSV" };

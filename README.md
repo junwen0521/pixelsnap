@@ -55,6 +55,16 @@ With no provider configured the pricing buttons show "Coming soon" and `/api/che
    - `POLAR_API_BASE` = `https://sandbox-api.polar.sh` only for sandbox tests
 No webhook is needed: keys are validated against `/v1/customer-portal/license-keys/validate` and cached 6 h in D1 (3-day grace if Polar is down).
 
+### Pro pass (one-time, expires, no renewal) — off until configured
+
+A short one-time purchase for people who need one thing (a cross-stitch or bead chart): **3 days of Pro for US$3**, paid once, no subscription. It is a second Polar product with its **own** License Keys benefit that expires N days after purchase (Polar: "Expires" on a one-time product counts from the payment; subscription keys ignore it). Nothing about it is shown or sold until all of these are set (Worker vars/secrets):
+- `PASS_ENABLED=1`
+- `POLAR_CHECKOUT_URL_PASS` checkout link of the pass product (success URL `https://pixelsnap.wuyoung877.workers.dev/success?pass=1`)
+- `POLAR_PASS_BENEFIT_ID` id of the pass product's License Keys benefit (also lets the worker recognise pass keys)
+- optional `PASS_DAYS` (default 3, clamped to 2..14; must equal the benefit's expiry) and `PASS_PRICE_USD` (display only, default `3`)
+
+How it works: the key is validated like every Polar key; a key of the pass benefit must carry an `expires_at` no more than 31 days away or it is refused (a mis-set benefit can never become a lifetime key); `expires_at` is re-checked on our side even while Polar's answer is cached; pass answers are cached 1 h instead of 6 h so a refund bites quickly; `/api/status` and `/api/license/activate` return `kind: "pass"`, and the tool shows "Pro pass (ends …)". With `PASS_ENABLED=1`, one-time orders arriving through the legacy Lemon Squeezy / Stripe webhooks become a `PASS_DAYS` pass (licenses.plan = `pass`) instead of a lifetime key. No Polar webhook and no schema change are needed. Tests: `node tests/pass.test.mjs` (unit, webhook, expiry, 6 locales) and `npm run test:pass-ui` (headless Chrome).
+
 ### Lemon Squeezy / Stripe (legacy, still supported)
 `LEMONSQUEEZY_CHECKOUT_URL_MONTHLY|YEARLY`, `LEMONSQUEEZY_WEBHOOK_SECRET` (webhook `/api/webhooks/lemonsqueezy`), or
 `STRIPE_PAYMENT_LINK_MONTHLY|YEARLY`, `STRIPE_WEBHOOK_SECRET` (`/api/webhooks/stripe`), `STRIPE_PORTAL_URL`.
