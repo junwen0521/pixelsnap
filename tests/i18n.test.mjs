@@ -77,7 +77,7 @@ for (const l of LOCALES.slice(1)) {
     for (const m of r.txt.replace(/<a class="lang"[^>]*>/g, "").matchAll(/<a ([^>]*)>([^<]*)/g)) {
       const hm = /href="(\/[^"#?]*)/.exec(m[1]); if (!hm || /^\/(static|favicon|samples)/.test(hm[1])) continue;
       if (/hreflang="en"/.test(m[1])) { assert.match(m[2], /\(EN\)$/, path + " English fallback link is marked (EN): " + hm[1]); assert.ok(!/^\/(zh-tw|ja|es|pt-br|de)(\/|$)/.test(hm[1]), path + " fallback goes to English"); }
-      else assert.ok(hm[1] === l.prefix || hm[1].startsWith(l.prefix + "/"), path + " link stays in " + l.code + ": " + hm[1]);
+      else assert.ok(hm[1] === "/ja/tokushoho" || hm[1] === l.prefix || hm[1].startsWith(l.prefix + "/"), path + " link stays in " + l.code + ": " + hm[1]); // footer link to the Japanese-only 特商法 page
     }
   }
   assert.ok((await get(localPath(l.code, "/app"))).txt.includes(TABLE_LANGS.includes(l.code) ? '<script src="/static/i18n-' + l.code + '.js">' : 'src="/static/app.js"'), l.code + " app loads its strings");

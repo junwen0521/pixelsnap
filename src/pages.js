@@ -7,11 +7,11 @@ export const HEAD_JS = "(function(){try{var h=document.documentElement,cur=h.get
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // English lives at the root (main market, x-default); every other language under its own prefix (see i18n.js).
-const STATIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/guides", "/license", "/privacy", "/terms"];
+const STATIC_PATHS = ["/", "/app", "/pricing", "/ai-pixel-art-fix", "/sprite-sheet-export", "/guides", "/license", "/privacy", "/terms", "/tokushoho"];
 export const PUBLIC_PATHS = STATIC_PATHS.concat(Object.keys(GUIDES).map((s) => "/" + s));
 // Languages a public path exists in: the tool, pricing and the guide hub in every language, the legal/help pages in en + zh,
 // programmatic guides only where written.
-const STATIC_LANGS = { "/": ALL, "/app": ALL, "/pricing": ALL, "/guides": ALL, "/success": ALL };
+const STATIC_LANGS = { "/": ALL, "/app": ALL, "/pricing": ALL, "/guides": ALL, "/success": ALL, "/tokushoho": ["ja"] }; // Japanese 「特定商取引法に基づく表記」 page, Japanese only
 export const langsOf = (path) => { const g = GUIDES[path.slice(1)]; return g ? ALL.filter((l) => g[l]) : STATIC_LANGS[path] || ["en", "zh"]; };
 export const SITEMAP_ENTRIES = PUBLIC_PATHS.map((path) => ({ path, langs: langsOf(path) }));
 const GSC_TOKEN = "rSvFirmnCI31pwbzkm7TOcCO8fF5hyZ_wvf08cu8p4w"; // Google Search Console HTML-tag verification (public by design)
@@ -89,6 +89,7 @@ function layout(o, path, title, desc, body, extraHead) {
     link(o, "/license", t(o, "Lost key / cancel", "找回授權碼／取消訂閱")) + " · " +
     link(o, "/privacy", t(o, "Privacy", "隱私權政策")) + " · " +
     link(o, "/terms", t(o, "Terms", "服務條款")) + " · " +
+    '<a href="/ja/tokushoho" lang="ja"' + (o.lang === "ja" ? "" : ' hreflang="ja"') + ">特定商取引法に基づく表記</a> · " +
     '<a href="https://godot-pixel-starter.wuyoung877.workers.dev/" rel="noopener">' + t(o, "More from us: Pixel Starter Kit for Godot", "我們的其他作品：Godot 像素起手套件") + "</a></p>" +
     "<p>" + t(o, "Images are processed in your browser and never uploaded.", "圖片全程在你的瀏覽器內處理，不會上傳到伺服器。") +
     " " + t(o, "Contact", "聯絡") + ': <a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a></p></footer>" +
@@ -328,6 +329,34 @@ function terms(o) {
     "<li><b>" + t(o, "Governing law", "準據法") + "</b>: " + t(o, "the laws of Taiwan (Republic of China), without limiting any mandatory consumer rights you have where you live.", "中華民國法律；但不限制你所在地法律強制給予消費者的權利。") + "</li></ol></article>");
 }
 
+// Japanese 「特定商取引法に基づく表記」 (Specified Commercial Transactions Act disclosure), Japanese only (/ja/tokushoho).
+// The operator is an individual: the address and phone number are disclosed without delay on request, as 消費者庁 guidance allows.
+function tokushoho(o) {
+  const mail = '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>";
+  const pricing = '<a href="/ja/pricing">料金ページ</a>';
+  const onRequest = "請求があった場合には遅滞なく開示いたします";
+  const row = (k, v) => "<tr><th scope=\"row\">" + k + "</th><td>" + v + "</td></tr>";
+  const rows = [
+    ["販売業者", "張俊文（Zhang Junwen）"],
+    ["所在地", onRequest],
+    ["電話番号", onRequest],
+    ["メールアドレス", mail],
+    ["販売価格", "各商品の販売価格は" + pricing + "に米ドル（USD）で表示しています。<br>PixelSnap Pro（月額プラン）：US$4／月<br>PixelSnap Pro（年額プラン）：US$29／年<br>消費税などの税金が価格に含まれるか、別に加算されるかは、決済を行うPolarのチェックアウト画面に表示される金額をご確認ください。"],
+    ["商品代金以外の必要料金", "上記の販売価格以外に、当方が請求する料金はありません。インターネット接続に必要な通信料はお客様のご負担となります。"],
+    ["支払方法", 'クレジットカード（販売者（Merchant of Record）である<a href="https://polar.sh" rel="noopener">Polar</a>（polar.sh）の決済画面でお支払いいただきます。カード情報はPolarが取り扱い、当サイトでは保持しません）'],
+    ["支払時期", "ご購入時にお支払いいただきます。月額プラン・年額プランは自動更新のサブスクリプションで、各更新時に同じ方法で請求されます。"],
+    ["役務の提供時期", "お支払い完了後、直ちにご利用いただけます。ライセンスキーは、Polarからお支払い時のメールアドレス宛てにメールで送信されます（通常1分以内）。キーはPolarのカスタマーポータルでも確認できます。"],
+    ["返品・キャンセル（返金）", "本サービスはデジタルコンテンツ（オンラインで提供するソフトウェア機能）のため、商品の返送はありません。返金については次のとおりです。初回購入から7日以内であれば、ご要望に応じて全額返金します。年額プランは、更新時の請求から7日以内も同様に全額返金の対象です。返金をご希望の場合は、お支払い時のメールアドレスから" + mail + "までご連絡ください。返金後、ライセンスキーは無効になります。"],
+    ["解約について", 'サブスクリプションは、Polarのカスタマーポータル（<a href="https://polar.sh/pixelsnap/portal" rel="noopener">polar.sh/pixelsnap/portal</a>）からいつでも解約できます。解約後も、お支払い済みの期間が終わるまではProをご利用いただけ、その後の請求はありません。'],
+    ["動作環境", "最新版のモダンブラウザ（Google Chrome、Microsoft Edge、Firefox、Safariなど）"],
+  ];
+  return layout(o, "/tokushoho", "特定商取引法に基づく表記｜PixelSnap",
+    "PixelSnap（PixelSnap Pro）の特定商取引法に基づく表記です。販売業者、販売価格、支払方法、役務の提供時期、返金・解約について記載しています。",
+    '<article class="card prose"><h1>特定商取引法に基づく表記</h1>' +
+    '<table class="cmp legal"><tbody>' + rows.map((r) => row(r[0], r[1])).join("") + "</tbody></table>" +
+    "</article>");
+}
+
 // ---------- programmatic landing pages ----------
 const guideTitle = (g, o) => g[o.lang].h;
 function swatches(name) {
@@ -415,6 +444,7 @@ export function renderPage(path, o) {
     case "/license": return licenseHelp(o);
     case "/privacy": return privacy(o);
     case "/terms": return terms(o);
+    case "/tokushoho": return tokushoho(o);
     case "/404": return notFound(o);
     case "/guides": return guidesHub(o);
     default: return /^\/[a-z0-9-]+$/.test(path) ? guidePage(o, path.slice(1)) : null;
