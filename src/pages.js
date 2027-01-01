@@ -182,28 +182,70 @@ function app(o) {
     '<label class="drop" id="drop"><input type="file" id="file" accept="image/*" multiple><span>' + t(o, "Click to choose images, drop them here, or paste (Ctrl+V)", "點此選擇圖片、拖曳進來，或 Ctrl+V 貼上") + "<br><small>" + t(o, "Several files = sprite sheet batch (Pro)", "選多張＝精靈圖批次（Pro）") + "</small></span></label>" +
     '<label><input type="checkbox" id="gridfix"> ' + t(o, "AI pixel art grid fix", "AI 像素圖網格修復") + "</label>" +
     '<p class="hint" id="gridinfo"></p>' +
-    '<label id="widthWrap"><span>' + t(o, "Pixel width", "像素寬度") + ' <b id="wv">48</b> px</span><input type="range" id="width" min="8" max="256" value="48"></label>' +
+    sliderControl(o, "width", "widthWrap", "Pixel width", "像素寬度", "wv", 8, 256, 48, " px").replace(/<\/div>$/, '<div class="ps-presets" id="widthPresets" role="group" aria-label="' + esc(t(o, "Canvas size presets", "畫布尺寸快捷選擇")) + '"><span class="ps-presets-label">' + t(o, "Canvas size presets", "畫布尺寸快捷選擇") + '</span>' + [16, 32, 48, 64].map(function (n) { return '<button type="button" class="ps-preset" data-width="' + n + '" data-h="' + n + '">' + n + '</button>'; }).join("") +
+      '<span class="ps-presets-label">' + t(o, "Game sizes", "遊戲尺寸") + '</span>' +
+      [[32, 64], [64, 64], [64, 96], [64, 80], [32, 8], [36, 36], [32, 16], [64, 8], [128, 128]].map(function (z) { return '<button type="button" class="ps-preset" data-width="' + z[0] + '" data-h="' + z[1] + '">' + (z[0] === z[1] ? z[0] : z[0] + "×" + z[1]) + (z[0] > 64 ? " · Pro" : "") + '</button>'; }).join("") + '</div></div>') +
+    sliderControl(o, "height", "heightWrap", "Pixel height", "像素高度", "hv", 8, 512, 48, " px") +
+    '<label class="ps-lock"><input type="checkbox" id="lockAspect" checked> ' + t(o, "Lock aspect ratio", "鎖定長寬比") + '</label>' +
+    '<p class="hint" id="lockHint">' + t(o, "Locked: the height follows the proportions of your image, as before. Unlock it to set the pixel width and height separately, for example 32×64 or 64×96.", "鎖定時，高度和以前一樣依原圖比例決定。解除鎖定後，可以分別設定像素寬度和高度，例如 32×64 或 64×96。") + '</p>' +
+    '<div class="ps-sizeopts" id="sizeOpts">' +
+    '<label>' + t(o, "How the image fits the canvas", "圖片如何放進畫布") + '<select id="fitMode" disabled>' +
+    '<option value="contain">' + t(o, "Fit: keep proportions, transparent padding", "完整放入：保持比例，透明留白") + '</option>' +
+    '<option value="stretch">' + t(o, "Stretch: fill exactly, proportions may change", "拉伸：完全填滿，比例可能改變") + '</option>' +
+    '<option value="cover">' + t(o, "Crop: keep proportions, fill and cut the overflow", "裁切：保持比例，填滿並裁掉超出的部分") + '</option></select></label>' +
+    '<label>' + t(o, "Position", "位置") + '<select id="anchorMode" disabled>' +
+    '<option value="center">' + t(o, "Center", "置中") + '</option>' +
+    '<option value="bottom">' + t(o, "Bottom center (feet on the bottom edge)", "底部置中（腳底貼齊底邊）") + '</option></select></label>' +
+    '<p class="hint" id="unityHint">' + t(o, "Bottom center is for standing sprites in Unity: set Pivot to Bottom. For 32 px tiles, use PPU 32, export at ×1 and use Point filter.", "底部置中適合 Unity 裡站立的角色或物件：把 Pivot 設為 Bottom。使用 32 px 地磚時，PPU 設為 32，以 ×1 匯出，並使用 Point 濾鏡。") + '</p>' +
+    '<label>' + t(o, "Resampling", "重新取樣") + '<select id="resample" aria-describedby="resampleHint">' +
+    '<option value="average">' + t(o, "Average (smooth, for photos)", "平均（較柔和，適合照片）") + '</option>' +
+    '<option value="nearest">' + t(o, "Nearest neighbor (keeps sharp pixels)", "最近鄰（保留清晰像素）") + '</option></select></label>' +
+    '<p class="hint" id="resampleHint">' + t(o, "Nearest neighbor copies existing colours without blending. It also works without the AI pixel art grid fix.", "最近鄰會直接複製原有顏色，不會混色。不開啟 AI 像素圖網格修復也能使用。") + '</p>' +
+    '</div>' +
     "<label>" + t(o, "Palette", "調色盤") + '<select id="palette">' +
     '<option value="auto8">' + t(o, "Auto 8 colours", "自動 8 色") + '</option><option value="pico8">PICO-8 (16)</option><option value="gameboy">' + t(o, "Game Boy (4)", "Game Boy (4)") + '</option>' +
     '<option value="nes">NES (55) · Pro</option><option value="endesga32">Endesga 32 · Pro</option><option value="cga">CGA (16) · Pro</option>' +
     '<option value="autoN">' + t(o, "Auto N colours", "自動 N 色") + ' · Pro</option><option value="custom">' + t(o, "Custom HEX", "自訂 HEX") + ' · Pro</option><option value="none">' + t(o, "Unlimited colours", "不限色") + " · Pro</option></select></label>" +
-    '<label id="ncolWrap" hidden><span>' + t(o, "Colours", "自動色數") + ' <b id="nv">16</b></span><input type="range" id="ncol" min="2" max="64" value="16"></label>' +
+    sliderControl(o, "ncol", "ncolWrap", "Colours", "自動色數", "nv", 2, 64, 16, "") +
     '<label id="customWrap" hidden>' + t(o, "Custom palette (HEX, separated by spaces or commas)", "自訂色票（HEX，以空白或逗號分隔）") + '<textarea id="custom" rows="3" placeholder="#000000 #ffffff #ff004d"></textarea></label>' +
     "<label>" + t(o, "Dithering", "抖色") + '<select id="dither"><option value="none">' + t(o, "None", "無") + '</option><option value="bayer">Bayer 4×4</option><option value="floyd">Floyd–Steinberg · Pro</option></select></label>' +
     '<label><input type="checkbox" id="outline"> ' + t(o, "Outline (transparent background)", "外框描邊（透明背景時）") + "</label>" +
-    '<label><span>' + t(o, "Export upscale", "匯出放大") + ' ×<b id="sv">4</b></span><input type="range" id="scale" min="1" max="16" value="4"></label>' +
+    sliderControl(o, "scale", "", "Export upscale", "匯出放大", "sv", 1, 16, 1, "").replace(/<\/div>$/, '<div class="ps-presets" id="scalePresets" role="group" aria-label="' + esc(t(o, "Export size", "匯出尺寸")) + '"><span class="ps-presets-label">' + t(o, "Export size", "匯出尺寸") + '</span>' +
+      '<button type="button" class="ps-preset" data-scale="1">' + t(o, "×1 original size", "×1 原始大小") + '</button>' +
+      [2, 4, 8].map(function (n) { return '<button type="button" class="ps-preset" data-scale="' + n + '">×' + n + (n > 4 ? " · Pro" : "") + '</button>'; }).join("") + '</div>' +
+      '<small class="hint" id="scaleNote">' + t(o, "×1 keeps the real pixel size, for example 32×32. Larger sizes use nearest-neighbor scaling, so pixels stay sharp.", "×1 維持原始像素尺寸，例如 32×32。放大時使用最近鄰縮放，像素不會變模糊。") + '</small></div>') +
+    '<fieldset class="ps-bg" id="bgBox"><legend>' + t(o, "Remove background", "去除背景") + '</legend>' +
+    '<label><input type="checkbox" id="bgRemove"> ' + t(o, "Make the background transparent", "把背景變成透明") + '</label>' +
+    '<p class="hint">' + t(o, "The checkerboard behind the preview is only a display backdrop. It is never saved into the PNG. Transparent pixels stay transparent.", "預覽後面的棋盤格只是顯示用的底圖，不會存進 PNG。透明的像素會保持透明。") + '</p>' +
+    '<div id="bgOpts" hidden>' +
+    '<label>' + t(o, "Removal mode", "去除方式") + '<select id="bgMode"><option value="flood">' + t(o, "From the edges (flood fill)", "從邊緣開始（泛洪填色）") + '</option><option value="all">' + t(o, "Every pixel of that colour", "所有相同顏色的像素") + '</option></select></label>' +
+    '<div class="ps-bg-color"><label for="bgColor">' + t(o, "Background colour", "背景顏色") + '</label> <input type="color" id="bgColor" value="#f0f0f0"> ' +
+    '<button type="button" class="btn small" id="bgAuto">' + t(o, "Auto-detect from corners", "從四角自動偵測") + '</button> ' +
+    '<button type="button" class="btn small ghost" id="bgPick">' + t(o, "Pick from image", "從圖片取色") + '</button></div>' +
+    '<p class="hint" id="bgPickHint" hidden>' + t(o, "Click the original image to pick the background colour.", "點一下原圖，選取背景顏色。") + '</p>' +
+    '<label class="ps-bg-tol" for="bgTol">' + t(o, "Removal strength (tolerance, 0–100)", "去背強度（容許度，0–100）") + ' <output id="bgTolV">32</output><input type="range" id="bgTol" min="0" max="100" step="1" value="32"></label>' +
+    '<p class="hint">' + t(o, "Higher strength removes more pixels that are close to the background colour. The preview updates while you drag.", "強度越高，越多接近背景顏色的像素會被去掉。拖曳時預覽會即時更新。") + '</p>' +
+    '<label class="ps-bg-tol" for="bgHalo">' + t(o, "Halo cleanup strength (0 = off)", "毛邊清除強度（0＝關閉）") + ' <output id="bgHaloV">0</output><input type="range" id="bgHalo" min="0" max="100" step="1" value="0"></label>' +
+    '<p class="hint">' + t(o, "Removes light gray fringe pixels and edge pixels close to the background colour. Beige and coloured parts of the figure are protected.", "清除淺灰色毛邊，以及接近背景顏色的邊緣像素。人物身上的米色和彩色部分會保留。") + '</p>' +
+    '<p class="hint" id="bgHaloNote">' + t(o, "0 = off. 100 = strong cleanup, the same as the previous halo removal option.", "0＝關閉。100＝強力清除，與以前開啟毛邊清除的效果相同。") + '</p>' +
+    '<label class="ps-bg-tol" for="bgShrink">' + t(o, "Edge shrink (px)", "邊緣內縮（px）") + ' <output id="bgShrinkV">0</output><input type="range" id="bgShrink" min="0" max="2" step="1" value="0"></label>' +
+    '<label><input type="checkbox" id="bgAlphaOn"> ' + t(o, "Alpha threshold: make semi-transparent pixels fully transparent or fully opaque", "透明度門檻：把半透明像素變成完全透明或完全不透明") + '</label>' +
+    '<label class="ps-bg-tol" for="bgAlpha" id="bgAlphaWrap" hidden>' + t(o, "Alpha threshold", "透明度門檻") + ' <output id="bgAlphaV">128</output><input type="range" id="bgAlpha" min="1" max="255" step="1" value="128"></label>' +
+    '</div></fieldset>' +
     '<fieldset id="sheetOpts" hidden><legend>' + t(o, "Sprite sheet", "精靈圖") + "</legend>" +
     "<label>" + t(o, "Padding between frames", "影格間距 padding") + '<select id="padding"><option value="0">0 px</option><option value="1">1 px</option><option value="2" selected>2 px</option><option value="4">4 px</option></select></label>' +
-    '<label><input type="checkbox" id="trim" checked> ' + t(o, "Trim shared transparent border", "裁掉所有影格共同的透明邊") + "</label>" +
+    '<label><input type="checkbox" id="trim" checked aria-describedby="trimHint"> ' + t(o, "Trim shared transparent border", "裁掉所有影格共同的透明邊") + "</label>" +
+    '<p class="hint" id="trimHint">' + t(o, "Trimming removes transparent borders shared by all frames, including padding added by Fit. It turns off automatically for Fit so frames keep their size and anchor position.", "裁剪會移除所有影格共同的透明邊界，包括「完整放入」加上的留白。使用「完整放入」時會自動關閉裁剪，讓每個影格保留原本的尺寸和對齊位置。") + '</p>' +
     '<label>' + t(o, "Animation FPS (Godot / Aseprite JSON)", "動畫 FPS（Godot／Aseprite JSON）") + '<input type="number" id="fps" min="1" max="60" value="10"></label></fieldset>' +
     "<label>" + t(o, "Export format", "匯出格式") + '<select id="format">' + FORMAT_OPTS.map((f) => '<option value="' + f[0] + '" data-desc="' + esc(t(o, f[3], f[4])) + '">' + t(o, f[1], f[2]) + (f[0] === "png" ? "" : " · Pro") + "</option>").join("") + "</select></label>" +
     '<p class="hint"><span id="fmtHint"></span> <a id="fmtUp" href="' + href(o, "/pricing") + '" hidden>' + t(o, "Included with Pro · see pricing", "Pro 專屬功能・查看定價") + "</a></p>" +
+    '<p class="hint ps-outsize" id="outSize" role="status"></p>' +
     '<button class="btn" id="export" disabled>' + t(o, "Export PNG", "匯出 PNG") + "</button>" +
     '<p class="msg" id="msg" role="status"></p>' +
     "<details><summary>" + t(o, "Enter Pro license key", "輸入 Pro 授權碼") + '</summary><input id="lic" aria-label="' + t(o, "License key", "授權碼") + '" placeholder="' + t(o, "License key", "授權碼") + '" autocomplete="off"><button class="btn small" id="act">' + t(o, "Activate", "啟用") + '</button> <button class="btn small ghost" id="deact">' + t(o, "Remove", "移除") + "</button>" +
     '<p class="hint">' + link(o, "/license", t(o, "Lost your key or want to cancel?", "找不到授權碼或想取消訂閱？")) + "</p></details>" +
     "</aside>" +
-    '<section class="stage"><div class="view"><h2>' + t(o, "Original", "原圖") + '</h2><canvas id="src"></canvas></div><div class="view"><h2>' + t(o, "Pixel result", "像素結果") + ' <small id="dim"></small></h2><canvas id="out"></canvas></div>' +
+    '<section class="stage"><div class="view"><h2>' + t(o, "Original", "原圖") + '</h2><canvas id="src"></canvas></div><div class="view"><h2>' + t(o, "Pixel result", "像素結果") + ' <small id="dim"></small></h2><p class="wmhint" id="wmHint" role="status" hidden></p><canvas id="out"></canvas></div>' +
     '<div id="frames" class="frames"></div></section></div>');
 }
 
@@ -212,7 +254,7 @@ function passCard(o) {
   const p = o.pass, v = { days: p.days };
   return '<div class="card price" id="pass"><h2>' + tf(o, "Pro pass · {days} days", "Pro 通行證・{days} 天", v) + '</h2><p class="amt">US$' + esc(p.price) + '<small class="once">' + t(o, "one-time", "一次付清") + "</small></p><ul><li>" +
     tf(o, "Everything in Pro for {days} days", "{days} 天內可使用 Pro 全部功能", v) + "</li><li>" + t(o, "Pay once: no subscription, no renewal", "付一次就好：不是訂閱，不會續約") + "</li><li>" +
-    tf(o, "Starts the moment you pay and ends {days} days later", "付款當下開始計算，{days} 天後結束", v) + "</li><li>" + t(o, "Made for one pattern or one weekend project", "適合只需要一張圖紙的單次手作或週末專案") + "</li></ul>" +
+    tf(o, "Starts the moment you pay and ends {days} days later", "付款當下開始計算，{days} 天後結束", v) + "</li><li>" + t(o, "Includes cross-stitch & bead chart PDFs and colour CSV", "包含十字繡與拼豆圖紙 PDF、色彩 CSV") + "</li></ul>" +
     '<a class="btn buy" data-plan="pass" href="' + esc(p.url) + '" rel="noopener">' + tf(o, "Get a {days}-day pass", "購買 {days} 日通行證", v) + "</a></div>";
 }
 function pricing(o) {
@@ -225,17 +267,35 @@ function pricing(o) {
     tf(o, "PixelSnap is free for {n} exports a day. Pro is US$4/month or US$29/year: unlimited exports, 256 px, every palette, sprite sheet batch with Godot and Aseprite export.", "PixelSnap 免費版每日 {n} 次匯出；Pro 月繳 US$4 或年繳 US$29：無限匯出、256 px、全部調色盤、精靈圖批次與 Godot／Aseprite 匯出。", { n: o.freeDaily }) +
       (o.pass ? " " + tf(o, "Or a {days}-day Pro pass for US${price}, no subscription.", "也可以買 {days} 日 Pro 通行證 US${price}，不用訂閱。", pv) : ""),
     "<h1>" + t(o, "Pricing", "定價") + '</h1><div class="grid3' + (o.pass ? " grid4" : "") + '">' +
-    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + tf(o, "{n} exports a day per browser", "{n} 次匯出／每日每個瀏覽器", { n: o.freeDaily }) + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" + (o.pass ? passCard(o) : "") +
-    '<div class="card price hot"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li><li>" + t(o, "SVG, indexed PNG, palette files, stitch and bead chart PDF, colour CSV", "SVG、索引色 PNG、色盤檔、十字繡與拼豆圖紙 PDF、色彩 CSV") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
-    '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div></div>" +
+    '<div class="card price"><h2>' + t(o, "Free", "免費") + '</h2><p class="amt">US$0</p><ul><li>' + tf(o, "{n} exports a day per browser", "{n} 次匯出／每日每個瀏覽器", { n: o.freeDaily }) + "</li><li>" + resetNote(o) + "</li><li>" + t(o, "AI grid fix, up to 64 px, ×4", "AI 網格修復、最大 64 px、×4") + "</li><li>" + t(o, "Auto 8, PICO-8, Game Boy, Bayer", "自動 8 色、PICO-8、Game Boy、Bayer") + '</li></ul><a class="btn ghost" href="' + href(o, "/app") + '">' + t(o, "Start", "開始使用") + "</a></div>" +
+    '<div class="card price hot" id="monthly"><h2>' + t(o, "Pro monthly", "Pro 月繳") + '</h2><p class="amt">US$4<small>' + t(o, "/month", "/月") + "</small></p><ul><li>" + t(o, "Unlimited exports", "無限匯出") + "</li><li>" + t(o, "Up to 256 px, ×16", "最大 256 px、×16") + "</li><li>" + t(o, "Every palette + custom HEX + auto 64", "全部調色盤＋自訂 HEX＋自動 64 色") + "</li><li>Floyd–Steinberg</li><li>" + t(o, "Sprite sheet batch: PNG + Aseprite JSON + Godot .tres + Unity slice settings", "精靈圖批次：PNG＋Aseprite JSON＋Godot .tres＋Unity 切圖設定") + "</li><li>" + t(o, "SVG, indexed PNG, palette files, stitch and bead chart PDF, colour CSV", "SVG、索引色 PNG、色盤檔、十字繡與拼豆圖紙 PDF、色彩 CSV") + "</li></ul>" + btn("monthly", t(o, "Subscribe monthly", "訂閱月繳")) + "</div>" +
+    '<div class="card price"><h2>' + t(o, "Pro yearly", "Pro 年繳") + '</h2><p class="amt">US$29<small>' + t(o, "/year", "/年") + "</small></p><ul><li>" + t(o, "Everything in Pro", "Pro 全部功能") + "</li><li>" + t(o, "Save about 40%", "約省 40%") + "</li></ul>" + btn("yearly", t(o, "Subscribe yearly", "訂閱年繳")) + "</div>" + (o.pass ? passCard(o) : "") + "</div>" +
     (c.provider ? "" : '<p class="notice">' + t(o, "Checkout is not open yet. Everyone can use the free plan in the meantime.", "付款功能即將開放。目前所有人都可以使用免費版功能。") + "</p>") +
     '<div class="card">' + sampleBlock(o, ["stitch", "bead"]) + "</div>" +
     '<section class="card faq"><h2>' + t(o, "Billing FAQ", "付款常見問題") + "</h2>" +
     "<h3>" + t(o, "How do I get my license key?", "怎麼拿到授權碼？") + "</h3><p>" + t(o, "After paying you land on a PixelSnap confirmation page and Polar e-mails your license key to the address you paid with (usually within a minute; check spam). The key is also in the Polar customer portal under Benefits. Paste it under “Enter Pro license key” in the tool. One key works on your own devices.", "付款後會回到 PixelSnap 的確認頁，並由 Polar 把授權碼寄到你付款時填的信箱（通常一分鐘內，請也看垃圾信件匣）。授權碼也可在 Polar 客戶入口的「權益」找到。在工具的「輸入 Pro 授權碼」貼上即可，同一組可用在你自己的裝置。") + "</p>" +
-    (o.pass ? "<h3>" + t(o, "What is the Pro pass?", "什麼是 Pro 通行證？") + "</h3><p>" + tf(o, "A one-time payment of US${price} that unlocks everything in Pro for {days} days, for example to make a cross-stitch or bead chart. It does not renew and there is nothing to cancel. The clock starts when your payment completes, not when you first paste the key, so buy it when your picture is ready. If you want Pro for longer than a few days, the monthly plan is better value.", "一次付清 US${price}，{days} 天內可使用 Pro 的全部功能，例如製作十字繡或拼豆圖紙。不會自動續約，也沒有需要取消的訂閱。時間從付款完成那一刻開始算，而不是第一次貼上授權碼的時候，所以請等圖片調整好再購買。如果要用超過幾天，月繳方案比較划算。", pv) + "</p>" : "") +
+    (o.pass ? "<h3>" + t(o, "What is the Pro pass?", "什麼是 Pro 通行證？") + "</h3><p>" + tf(o, "A one-time payment of US${price} that unlocks everything in Pro for {days} days, for example to make a cross-stitch or bead chart. It does not renew and there is nothing to cancel. The clock starts when your payment completes, not when you first paste the key, so buy it when your picture is ready. If you want Pro for longer than a few days, the monthly plan is better value. Buying a second pass does not add days: each pass is a separate key with its own {days} days from its own payment.", "一次付清 US${price}，{days} 天內可使用 Pro 的全部功能，例如製作十字繡或拼豆圖紙。不會自動續約，也沒有需要取消的訂閱。時間從付款完成那一刻開始算，而不是第一次貼上授權碼的時候，所以請等圖片調整好再購買。如果要用超過幾天，月繳方案比較划算。再買一次通行證不會累加天數：每張通行證都是獨立的授權碼，各自從自己的付款時間起算 {days} 天。", pv) + "</p>" : "") +
     "<h3>" + t(o, "Lost the key, or want to cancel?", "授權碼不見了，或想取消？") + '</h3><p>' + link(o, "/license", t(o, "See the lost key & cancellation page", "請看找回授權碼與取消訂閱說明")) + ". " + t(o, "After cancelling, Pro keeps working until the end of the paid period.", "取消後，已付費期間結束前仍可使用 Pro。") + "</p>" +
     "<h3>" + t(o, "Who bills me?", "誰向我收款？") + "</h3><p>" + t(o, "Polar (polar.sh) is the merchant of record: it charges your card, issues the receipt, handles sales tax/VAT and hosts the customer portal. PixelSnap never sees your card details.", "由 Polar（polar.sh）擔任代收金流：向你的卡片收款、開立收據、處理營業稅／VAT，並提供客戶入口。PixelSnap 看不到你的卡片資料。") + "</p>" +
-    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + tf(o, "Full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the {terms}.", "首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見{terms}。", { terms: link(o, "/terms", t(o, "Terms", "服務條款")) }) + (o.pass ? " " + t(o, "Pro pass: full refund within 7 days if the key was never used or does not work as described; a pass that has been used is not refundable.", "Pro 通行證：授權碼從未使用過，或無法依說明運作時，7 天內可申請全額退款；已使用過的通行證不退款。") : "") + "</p></section>");
+    "<h3>" + t(o, "Refunds", "退款") + "</h3><p>" + tf(o, "Subscriptions: full refund within 7 days of your first purchase. Yearly plans: also within 7 days of a renewal charge. E-mail us from the address you paid with. See the {terms}.", "訂閱：首次購買 7 天內可申請全額退款；年繳方案在每次續訂扣款後 7 天內也可申請全額退款。請用付款時的 e-mail 寫信給我們。詳見{terms}。", { terms: link(o, "/terms", t(o, "Terms", "服務條款")) }) + (o.pass ? " " + t(o, "Pro pass: full refund within 7 days of purchase if the key was never activated in PixelSnap, or if it does not work as described. A pass whose key has been activated is not refundable. This does not affect your rights under consumer law.", "Pro 通行證：購買後 7 天內，若授權碼從未在 PixelSnap 啟用過，或無法依說明運作，可申請全額退款。授權碼已啟用的通行證不退款。此規定不影響你依消費者保護法令享有的權利。") : "") + "</p></section>");
+}
+
+function sliderControl(o, id, wrap, en, zh, display, min, max, value, unit) {
+  const name = t(o, en, zh);
+  const fill = (s) => s.replaceAll("{min}", String(min)).replaceAll("{max}", String(max));
+  const rangeError = fill(t(o, "Enter a whole number from {min} to {max}.", "請輸入 {min} 到 {max} 之間的整數。"));
+  const integerError = fill(t(o, "Enter a whole number only, from {min} to {max}.", "只能輸入整數，範圍為 {min} 到 {max}。"));
+  const hint = fill(t(o, "Enter a whole number ({min}–{max}).", "請輸入整數（{min}–{max}）。"));
+  const manual = t(o, "{name}: enter a value", "{name}：手動輸入").replace("{name}", name);
+  return '<div class="slider-control"' + (wrap ? ' id="' + wrap + '"' : "") + (id === "ncol" ? " hidden" : "") + '>' +
+    '<div class="slider-heading"><label for="' + id + '">' + name + '</label><span class="manual-value">' +
+    (id === "scale" ? '<span aria-hidden="true">×</span>' : "") +
+    '<input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" id="' + id + 'Input" value="' + value + '" aria-label="' + esc(manual) + '" aria-describedby="' + id + 'Hint ' + id + 'Error" aria-invalid="false" data-range-error="' + esc(rangeError) + '" data-integer-error="' + esc(integerError) + '">' +
+    (unit ? '<span aria-hidden="true">' + unit.trim() + '</span>' : "") + '</span></div>' +
+    '<b id="' + display + '" hidden>' + value + '</b>' +
+    '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="1" value="' + value + '">' +
+    '<small class="hint" id="' + id + 'Hint">' + esc(hint) + '</small>' +
+    '<small class="manual-error" id="' + id + 'Error" role="alert" hidden></small></div>';
 }
 
 function success(o) {
@@ -250,7 +310,7 @@ function success(o) {
   const passNote = o.passSuccess ? '<p class="notice" id="passNote">' + tf(o, "This is a Pro pass: it started when your payment completed and runs for {days} days. It does not renew, so there is nothing to cancel.", "這是 Pro 通行證：從付款完成那一刻起算，可用 {days} 天。不會自動續約，所以不用取消。", { days: o.passSuccess }) + "</p>" : "";
   return layout(o, "/success", t(o, "Payment complete – PixelSnap", "付款完成｜PixelSnap"), t(o, "Get your PixelSnap Pro license key.", "取得 PixelSnap Pro 授權碼。"),
     '<section class="card prose"><h1>' + t(o, "Thanks for buying PixelSnap Pro", "感謝購買 PixelSnap Pro") + "</h1>" + passNote + body +
-    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + '</a> ' + link(o, "/license", t(o, "Lost key / cancel", "找回授權碼／取消訂閱")) + "</p></section>",
+    '<p><a class="btn" href="' + href(o, "/app") + '">' + t(o, "Open the tool", "開始使用") + '</a> ' + link(o, "/license", o.passSuccess ? t(o, "Lost key", "找回授權碼") : t(o, "Lost key / cancel", "找回授權碼／取消訂閱")) + "</p></section>",
     '<meta name="robots" content="noindex">');
 }
 
@@ -320,8 +380,8 @@ function terms(o) {
     "<li><b>" + t(o, "Your content", "你的內容") + "</b>: " + t(o, "you must own or have the right to use the images you process. Output belongs to you; we claim no rights.", "你須擁有或有權使用所處理的圖片。輸出屬於你，我們不主張任何權利。") + "</li>" +
     "<li><b>" + t(o, "Pro license", "Pro 授權") + "</b>: " + t(o, "a key is for the purchaser only, on their own devices. Do not share or resell it. We may disable keys that are abused.", "授權碼限購買者本人在自己的裝置使用，不得分享或轉售。發現濫用時我們得停用。") + "</li>" +
     "<li><b>" + t(o, "Subscriptions and cancellation", "訂閱與取消") + "</b>: " + t(o, "subscriptions renew automatically each period. Cancel any time in the payment provider's customer portal (see ", "訂閱依週期自動續訂，可隨時在金流的客戶入口取消（見") + '<a href="' + href(o, "/license") + '">' + t(o, "Lost key / cancel", "找回授權碼／取消訂閱") + "</a>" + t(o, "); Pro then ends at the end of the paid period.", "），已付期間結束時停止。") + "</li>" +
-    "<li><b>" + t(o, "Refunds", "退款") + "</b>: " + t(o, "full refund on request within 7 days of your first purchase (e-mail us from the address you paid with). For yearly plans the same applies to each renewal: you can get a full refund within 7 days of the renewal charge. The key stops working after a refund.", "首次購買後 7 天內可申請全額退款（請用付款時的 e-mail 寫信給我們）。年繳方案在每次續訂扣款後 7 天內同樣可申請全額退款。退款後授權碼即失效。") + "</li>" +
-    (o.pass ? "<li><b>" + t(o, "Pro pass", "Pro 通行證") + "</b>: " + tf(o, "a one-time payment that gives Pro for {days} days from the moment your payment completes. It does not renew. Refunds: within 7 days of purchase if the key was never used or does not work as described; a pass that has been used is not refundable.", "一次付清，從付款完成那一刻起提供 {days} 天的 Pro。不會自動續約。退款：購買後 7 天內，若授權碼從未使用過或無法依說明運作，可申請退款；已使用過的通行證不退款。", { days: o.pass.days }) + "</li>" : "") +
+    "<li><b>" + t(o, "Refunds", "退款") + "</b>: " + t(o, "Subscriptions: full refund on request within 7 days of your first purchase (e-mail us from the address you paid with). For yearly plans the same applies to each renewal: you can get a full refund within 7 days of the renewal charge. The key stops working after a refund.", "訂閱：首次購買後 7 天內可申請全額退款（請用付款時的 e-mail 寫信給我們）。年繳方案在每次續訂扣款後 7 天內同樣可申請全額退款。退款後授權碼即失效。") + "</li>" +
+    (o.pass ? "<li><b>" + t(o, "Pro pass", "Pro 通行證") + "</b>: " + tf(o, "a one-time payment that gives Pro for {days} days from the moment your payment completes. It does not renew. Refunds: within 7 days of purchase if the key was never activated in PixelSnap, or if it does not work as described. A pass whose key has been activated is not refundable. This does not affect your rights under consumer law.", "一次付清，從付款完成那一刻起提供 {days} 天的 Pro。不會自動續約。退款：購買後 7 天內，若授權碼從未在 PixelSnap 啟用過，或無法依說明運作，可申請退款。授權碼已啟用的通行證不退款。此規定不影響你依消費者保護法令享有的權利。", { days: o.pass.days }) + "</li>" : "") +
     "<li><b>" + t(o, "Payments", "付款") + "</b>: " + t(o, "Polar (polar.sh) is the merchant of record for PixelSnap Pro: it charges you, issues the receipt and handles sales tax/VAT. PixelSnap never sees your card details.", "PixelSnap Pro 的付款由 Polar（polar.sh）擔任代收金流（merchant of record）：由 Polar 向你收款、開立收據並處理營業稅／VAT。PixelSnap 看不到你的卡片資料。") + "</li>" +
     "<li><b>" + t(o, "Purchases on itch.io", "在 itch.io 的購買") + "</b>: " + t(o, "products bought on itch.io (for example the Pixel Starter Kit) are processed by itch.io. To request a refund, e-mail us from the same address you used for the purchase.", "在 itch.io 購買的商品（例如 Pixel Starter Kit）由 itch.io 處理付款。要申請退款，請用購買時的同一個 e-mail 寫信給我們。") + "</li>" +
     "<li><b>" + t(o, "Disclaimer", "免責") + "</b>: " + t(o, "the service is provided “as is”. To the extent permitted by law we are not liable for indirect damages, and our total liability is limited to what you paid in the last 12 months.", "本服務依「現狀」提供。在法律允許範圍內，我們對間接損失不負責任，賠償上限為你過去 12 個月實際支付的金額。") + "</li>" +
@@ -330,32 +390,30 @@ function terms(o) {
 }
 
 // Japanese 「特定商取引法に基づく表記」 (Specified Commercial Transactions Act disclosure), Japanese only (/ja/tokushoho).
-// The operator is an individual: the address and phone number are disclosed by e-mail without delay on request, as 消費者庁 guidance allows.
-// TODO(pass): when PASS_ENABLED turns on (the one-time Pro pass is sold), this page must add the pass price (販売価格) and the pass refund rule (返品・キャンセル).
+// The operator is an individual: the address and phone number are disclosed without delay on request, as 消費者庁 guidance allows.
 function tokushoho(o) {
   const mail = '<a href="mailto:' + esc(o.contact) + '">' + esc(o.contact) + "</a>";
   const pricing = '<a href="/ja/pricing">料金ページ</a>';
-  const onRequest = "上記メールアドレスにご請求いただければ、電子メールにて遅滞なく開示いたします";
+  const onRequest = "請求があった場合には遅滞なく開示いたします";
   const row = (k, v) => "<tr><th scope=\"row\">" + k + "</th><td>" + v + "</td></tr>";
   const rows = [
     ["販売業者", "張俊文（Zhang Junwen）"],
     ["所在地", onRequest],
     ["電話番号", onRequest],
     ["メールアドレス", mail],
-    ["販売価格", "各プランの料金は" + pricing + "に米ドル（USD）で表示しています。<br>PixelSnap Pro（月額プラン）：US$4／月<br>PixelSnap Pro（年額プラン）：US$29／年<br>表示価格には、消費税等の税金が含まれています（税込）。お支払い総額は、Polarのチェックアウト画面でご確認ください。<br>なお、米ドル建てのため、カード会社により海外事務手数料等がかかる場合があります。"],
+    ["販売価格", "各商品の販売価格は" + pricing + "に米ドル（USD）で表示しています。<br>PixelSnap Pro（月額プラン）：US$4／月<br>PixelSnap Pro（年額プラン）：US$29／年<br>消費税などの税金が価格に含まれるか、別に加算されるかは、決済を行うPolarのチェックアウト画面に表示される金額をご確認ください。"],
     ["商品代金以外の必要料金", "上記の販売価格以外に、当方が請求する料金はありません。インターネット接続に必要な通信料はお客様のご負担となります。"],
-    ["支払方法", 'クレジットカード・デビットカード（Stripe Linkを含む。販売代行（Merchant of Record）である<a href="https://polar.sh" rel="noopener">Polar</a>（polar.sh）の決済画面でお支払いいただきます。カード情報はPolarが取り扱い、当サイトでは保持しません）'],
-    ["支払時期", "ご購入時にお支払いいただきます。月額プラン・年額プランは、お客様が解約されない限り自動的に更新される継続契約です。契約期間は月額プランが1か月、年額プランが1年で、更新ごとに同じ金額（月額US$4、年額US$29）が同じ支払方法で請求されます。最低契約期間はありません。"],
-    ["役務の提供時期", "お支払い完了後、直ちにご利用いただけます。ライセンスキーは、Polarからお支払い時のメールアドレス宛てに送信されます（通常1分以内）。キーはPolarのカスタマーポータルでも確認できます。"],
-    ["返品・キャンセル（返金）", "本サービスはオンラインで提供するサービスのため、返送する商品はありません。初回購入から7日以内の申請、および年額プランの更新時の請求から7日以内の申請は、全額返金します。返金をご希望の場合は、お支払い時のメールアドレスから" + mail + "までご連絡ください。返金後、ライセンスキーは無効になります。サービスが説明どおりに動作しない場合も、上記メールアドレスまでご連絡ください。"],
-    ["解約について", 'サブスクリプションは、Polarのカスタマーポータル（<a href="https://polar.sh/pixelsnap/portal" rel="noopener">polar.sh/pixelsnap/portal</a>）からいつでも解約できます。解約の申し出に期限や解約手数料はありません。解約後も、お支払い済みの期間が終わるまではProをご利用いただけ、その後の請求はありません。'],
-    ["動作環境", "最新版のウェブブラウザ（Google Chrome、Microsoft Edge、Firefox、Safariなど）"],
+    ["支払方法", 'クレジットカード（販売者（Merchant of Record）である<a href="https://polar.sh" rel="noopener">Polar</a>（polar.sh）の決済画面でお支払いいただきます。カード情報はPolarが取り扱い、当サイトでは保持しません）'],
+    ["支払時期", "ご購入時にお支払いいただきます。月額プラン・年額プランは自動更新のサブスクリプションで、各更新時に同じ方法で請求されます。"],
+    ["役務の提供時期", "お支払い完了後、直ちにご利用いただけます。ライセンスキーは、Polarからお支払い時のメールアドレス宛てにメールで送信されます（通常1分以内）。キーはPolarのカスタマーポータルでも確認できます。"],
+    ["返品・キャンセル（返金）", "本サービスはデジタルコンテンツ（オンラインで提供するソフトウェア機能）のため、商品の返送はありません。返金については次のとおりです。初回購入から7日以内であれば、ご要望に応じて全額返金します。年額プランは、更新時の請求から7日以内も同様に全額返金の対象です。返金をご希望の場合は、お支払い時のメールアドレスから" + mail + "までご連絡ください。返金後、ライセンスキーは無効になります。"],
+    ["解約について", 'サブスクリプションは、Polarのカスタマーポータル（<a href="https://polar.sh/pixelsnap/portal" rel="noopener">polar.sh/pixelsnap/portal</a>）からいつでも解約できます。解約後も、お支払い済みの期間が終わるまではProをご利用いただけ、その後の請求はありません。'],
+    ["動作環境", "最新版のモダンブラウザ（Google Chrome、Microsoft Edge、Firefox、Safariなど）"],
   ];
   return layout(o, "/tokushoho", "特定商取引法に基づく表記｜PixelSnap",
     "PixelSnap（PixelSnap Pro）の特定商取引法に基づく表記です。販売業者、販売価格、支払方法、役務の提供時期、返金・解約について記載しています。",
     '<article class="card prose"><h1>特定商取引法に基づく表記</h1>' +
     '<table class="cmp legal"><tbody>' + rows.map((r) => row(r[0], r[1])).join("") + "</tbody></table>" +
-    "<p><small>※所在地・電話番号については、上記メールアドレスにご請求いただければ、電子メールにて遅滞なく開示いたします。</small></p>" +
     "</article>");
 }
 
