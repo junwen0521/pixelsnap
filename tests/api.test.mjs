@@ -21,7 +21,7 @@ const free = { width: 48, scale: 4, palette: "pico8", dither: "bayer", kind: "si
   const tall = await exp({ ...free, width: 64, height: 512 }, d2, ip);
   assert.equal(tall.s, 200, "64x512 (1:8 portrait) still free");
   const wide = await exp({ ...free, width: 65, height: 40 }, d3, ip);
-  assert.equal(wide.s, 402); assert.deepEqual(wide.j.features, ["width"]); assert.match(wide.j.message, /64 px wide \(this one is 65 px wide\)/, "402 states the real reason");
+  assert.equal(wide.s, 402); assert.deepEqual(wide.j.features, ["width"]); assert.match(wide.j.message, /output width over 64 px \(yours: 65 px\)/, "402 states the real reason");
   const huge = await exp({ ...free, width: 64, height: 5000 }, d4, ip);
   assert.equal(huge.s, 402); assert.deepEqual(huge.j.features, ["height"]); assert.match(huge.j.message, /px tall/, "height safety cap");
   const legacy = await exp({ ...free, width: 64 }, d5, ip);
@@ -44,17 +44,17 @@ assert.doesNotMatch((await call("/")).txt, /Unity \/ Godot 可讀|Unity\/Godot-r
 assert.doesNotMatch((await call("/terms")).txt, /待用戶確認|Pending owner/); assert.doesNotMatch((await call("/zh-tw/pricing")).txt, /待用戶確認/);
 console.log("ok   pages (en + zh-tw) 200, hreflang, sitemap, contact, refund marked pending");
 
-// free quota: 5 per device, IP ceiling 30, scripts without device id get 5 per IP
+// free quota: 15 per device, IP ceiling 30, scripts without device id get 15 per IP
 let st = (await call("/api/status", { headers: { "x-device": dev(1) } })).j;
-assert.equal(st.plan, "free"); assert.equal(st.remaining, 5); assert.match(st.resetAt, /T00:00:00\.000Z$/);
-for (let i = 0; i < 5; i++) assert.equal((await exp(free, dev(1))).s, 200);
-assert.equal((await exp(free, dev(1))).s, 429, "6th export same device");
+assert.equal(st.plan, "free"); assert.equal(st.remaining, 15); assert.match(st.resetAt, /T00:00:00\.000Z$/);
+for (let i = 0; i < 15; i++) assert.equal((await exp(free, dev(1))).s, 200);
+assert.equal((await exp(free, dev(1))).s, 429, "16th export same device");
 assert.equal((await exp(free, dev(2))).s, 200, "another browser on the same (shared) IP is not blocked");
 for (let n = 3; n < 30; n++) await exp(free, dev(n));
 assert.equal((await exp(free, dev(99))).s, 429, "IP ceiling 30");
-for (let i = 0; i < 5; i++) assert.equal((await exp(free, null, "9.9.9.9")).s, 200);
-assert.equal((await exp(free, null, "9.9.9.9")).s, 429, "no device id -> 5 per IP");
-console.log("ok   free quota per device (5), IP ceiling (30), no-device (5), resetAt");
+for (let i = 0; i < 15; i++) assert.equal((await exp(free, null, "9.9.9.9")).s, 200);
+assert.equal((await exp(free, null, "9.9.9.9")).s, 429, "no device id -> 15 per IP");
+console.log("ok   free quota per device (15), IP ceiling (30), no-device (15), resetAt");
 
 // Pro gating (fresh IP)
 const g = async (b) => (await exp({ ...free, ...b }, dev(500), "5.5.5.5"));

@@ -66,11 +66,11 @@ for (const l of LOCALES.slice(1)) {
   for (const p of core.slice(0, 4)) {
     const path = localPath(l.code, p), r = await get(path); assert.equal(r.s, 200, path);
     assert.ok(r.txt.includes('<html lang="' + l.html + '" '), path + " lang");
-    assert.ok(r.txt.includes('<link rel="canonical" href="https://pixelsnap.test' + path + '">'), path + " canonical");
+    assert.ok(r.txt.includes('<link rel="canonical" href="https://pixelsnap.indiepixeltools.com' + path + '">'), path + " canonical");
     const hs = [...r.txt.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)];
     assert.equal(hs.length, LOCALES.length + 1, path + " hreflang count");
-    for (const x of LOCALES) assert.ok(hs.some((m) => m[1] === x.hreflang && m[2] === "https://pixelsnap.test" + localPath(x.code, p)), path + " hreflang " + x.hreflang);
-    assert.ok(hs.some((m) => m[1] === "x-default" && m[2] === "https://pixelsnap.test" + (p === "/" ? "/" : p)), path + " x-default");
+    for (const x of LOCALES) assert.ok(hs.some((m) => m[1] === x.hreflang && m[2] === "https://pixelsnap.indiepixeltools.com" + localPath(x.code, p)), path + " hreflang " + x.hreflang);
+    assert.ok(hs.some((m) => m[1] === "x-default" && m[2] === "https://pixelsnap.indiepixeltools.com" + (p === "/" ? "/" : p)), path + " x-default");
     assert.notEqual(/<title>([^<]*)/.exec(r.txt)[1], enTitle[p], path + " title is localized");
     assert.ok(r.txt.includes('<details class="langmenu">'), path + " language menu");
     // internal links stay in language, except English-only pages marked (EN)
