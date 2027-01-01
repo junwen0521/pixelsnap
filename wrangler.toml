@@ -1,5 +1,5 @@
 name = "pixelsnap"
-main = "src/worker.js"
+main = "src/worker-seo-dec28.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
@@ -7,7 +7,7 @@ workers_dev = true
 rules = [{ type = "Text", globs = ["**/*.txt"], fallthrough = false }]
 
 [vars]
-SITE_URL = "https://pixelsnap.wuyoung877.workers.dev"
+SITE_URL = "https://pixelsnap.indiepixeltools.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -22,3 +22,5 @@ database_id = "58c7e092-4d49-472a-bebe-a2da13b9e949"
 #   STRIPE_PAYMENT_LINK_MONTHLY        (alternative) Stripe Payment Link URL
 #   STRIPE_PAYMENT_LINK_YEARLY
 #   STRIPE_WEBHOOK_SECRET              whsec_... of the Stripe webhook endpoint
+#   PASS_ENABLED=1, POLAR_CHECKOUT_URL_PASS, POLAR_PASS_BENEFIT_ID   one-time "Pro pass" (off until all three are set; see README)
+#   PASS_DAYS (default 3), PASS_PRICE_USD (display only, default 3)

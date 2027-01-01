@@ -53,7 +53,7 @@ for (const s of slugs) {
     titles.set(title, path); descs.set(desc, path);
     assert.ok(r.txt.startsWith("<!doctype html><html lang=\"" + BY[l].html + "\" data-cur="), path + " html lang");
     assert.equal((r.txt.match(/<h1[ >]/g) || []).length, 1, path + " exactly one h1");
-    assert.ok(r.txt.includes('<link rel="canonical" href="https://pixelsnap.test' + path + '">'), path + " canonical");
+    assert.ok(r.txt.includes('<link rel="canonical" href="https://pixelsnap.indiepixeltools.com' + path + '">'), path + " canonical");
     assert.ok(r.txt.includes('property="og:image"') && r.txt.includes('name="twitter:card" content="summary_large_image"'), path + " og");
     assert.ok(r.txt.includes('property="og:locale" content="' + BY[l].og + '"'), path + " og:locale");
     assert.ok(r.txt.includes('name="google-site-verification"'), path + " gsc");
@@ -68,8 +68,8 @@ for (const s of slugs) {
     if (have.length === 1) assert.equal(alts.length, 0, path + " single-language page has no hreflang");
     else {
       assert.deepEqual(alts.map((a) => a[0]).sort(), have.map((x) => BY[x].hreflang).concat("x-default").sort(), path + " hreflang set");
-      for (const x of have) assert.ok(alts.some((a) => a[0] === BY[x].hreflang && a[1] === "https://pixelsnap.test" + localPath(x, "/" + s)), path + " hreflang url " + x);
-      assert.ok(alts.some((a) => a[0] === "x-default" && a[1] === "https://pixelsnap.test/" + s), path + " x-default is English");
+      for (const x of have) assert.ok(alts.some((a) => a[0] === BY[x].hreflang && a[1] === "https://pixelsnap.indiepixeltools.com" + localPath(x, "/" + s)), path + " hreflang url " + x);
+      assert.ok(alts.some((a) => a[0] === "x-default" && a[1] === "https://pixelsnap.indiepixeltools.com/" + s), path + " x-default is English");
     }
     // language menu: every other language listed; links to the same page only where it exists
     const menu = [...r.txt.matchAll(/<a class="lang" data-lang="(\w+)"[^>]*href="([^"]*)"/g)].map((m) => [m[1], m[2]]);
@@ -110,13 +110,13 @@ for (const l of LOCALES.map((x) => x.code)) {
 const sm = (await get("/sitemap.xml")).txt;
 for (const s of slugs) {
   const have = LOCALES.map((x) => x.code).filter((l) => GUIDES[s][l]);
-  for (const l of LOCALES.map((x) => x.code)) assert.equal(sm.includes("<loc>https://pixelsnap.test" + localPath(l, "/" + s) + "</loc>"), have.includes(l), "sitemap " + l + " " + s);
+  for (const l of LOCALES.map((x) => x.code)) assert.equal(sm.includes("<loc>https://pixelsnap.indiepixeltools.com" + localPath(l, "/" + s) + "</loc>"), have.includes(l), "sitemap " + l + " " + s);
 }
-for (const l of LOCALES) for (const p of ["/", "/app", "/pricing", "/guides"]) assert.ok(sm.includes("<loc>https://pixelsnap.test" + localPath(l.code, p) + "</loc>"), "sitemap " + l.code + p);
-for (const l of LOCALES) assert.ok(sm.includes('<xhtml:link rel="alternate" hreflang="' + l.hreflang + '" href="https://pixelsnap.test' + localPath(l.code, "/app") + '"/>'), "sitemap alternate " + l.code);
+for (const l of LOCALES) for (const p of ["/", "/app", "/pricing", "/guides"]) assert.ok(sm.includes("<loc>https://pixelsnap.indiepixeltools.com" + localPath(l.code, p) + "</loc>"), "sitemap " + l.code + p);
+for (const l of LOCALES) assert.ok(sm.includes('<xhtml:link rel="alternate" hreflang="' + l.hreflang + '" href="https://pixelsnap.indiepixeltools.com' + localPath(l.code, "/app") + '"/>'), "sitemap alternate " + l.code);
 assert.ok(!sm.includes("/ja/privacy") && !sm.includes("/ja/license"), "legal pages are not listed in languages that lack them");
 assert.ok(sm.includes("<lastmod>") && sm.includes("/guides</loc>") && !sm.includes("/success"), "sitemap basics");
-const robots = (await get("/robots.txt")).txt; assert.match(robots, /Sitemap: https:\/\/pixelsnap\.test\/sitemap\.xml/);
+const robots = (await get("/robots.txt")).txt; assert.match(robots, /Sitemap: https:\/\/pixelsnap\.indiepixeltools\.com\/sitemap\.xml/);
 assert.equal((await get("/og.png")).h.get("content-type"), "image/png");
 assert.equal((await get("/9f2c61b7d04e48a5b3e8c1d7a6f05e93.txt")).txt, "9f2c61b7d04e48a5b3e8c1d7a6f05e93");
 console.log("ok   seo: " + slugs.length + " guides, " + pages + " guide pages in 6 languages, worst overlap " + worst.toFixed(2) + ", sitemap " + (sm.match(/<loc>/g) || []).length + " urls");
