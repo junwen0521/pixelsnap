@@ -241,6 +241,141 @@
     return out;
   }
 
+
+  // ---------------- background removal (makes the background transparent) ----------------
+  // Distance between a pixel and a colour: the largest difference of the R, G, B channels (0..255).
+  function bgDist(d, i, c) { return Math.max(Math.abs(d[i] - c[0]), Math.abs(d[i + 1] - c[1]), Math.abs(d[i + 2] - c[2])); }
+  function hexToRgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "")); if (!m) return [240, 240, 240]; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function rgbToHex(c) { return "#" + c.map(function (n) { n = Math.max(0, Math.min(255, Math.round(n))); return (n < 16 ? "0" : "") + n.toString(16); }).join(""); }
+  // Background colour guess: the most common colour among the four corners and the border pixels.
+  // A checkerboard backdrop has two light greys; the more common one is returned, and the tolerance covers the other.
+  function detectBgColor(im) {
+    var w = im.width, h = im.height, d = im.data, counts = {}, best = null, bestN = 0;
+    function add(x, y) { var i = (y * w + x) * 4; if (d[i + 3] < 128) return; var k = d[i] + "," + d[i + 1] + "," + d[i + 2]; var n = counts[k] = (counts[k] || 0) + 1; if (n > bestN) { bestN = n; best = [d[i], d[i + 1], d[i + 2]]; } }
+    for (var x = 0; x < w; x++) { add(x, 0); if (h > 1) add(x, h - 1); }
+    for (var y = 1; y < h - 1; y++) { add(0, y); if (w > 1) add(w - 1, y); }
+    return best || [240, 240, 240];
+  }
+  // opt = { color: [r,g,b], tolerance: 0..255, mode: "flood" | "all", halo: bool }
+  // Returns a NEW ImageData; the input is not changed. Removed pixels get alpha 0 (and RGB 0).
+  function removeBackground(im, opt) {
+    var w = im.width, h = im.height, src = im.data, out = new ImageData(new Uint8ClampedArray(src), w, h), d = out.data;
+    if (opt.alphaThreshold != null) applyAlphaThreshold(out, +opt.alphaThreshold); // decide semi-transparent pixels before anything is removed
+    var bg = opt.color || detectBgColor(im), tol = Math.max(0, Math.min(255, +opt.tolerance || 0)), n = w * h;
+    var isBg = function (p) { var i = p * 4; return d[i + 3] < 128 || bgDist(d, i, bg) <= tol; };
+    var removed = new Uint8Array(n);
+    if (opt.mode === "all") {
+      for (var p = 0; p < n; p++) if (isBg(p)) removed[p] = 1;
+    } else {
+      // flood fill from every border pixel that matches the background colour (4-connected)
+      var stack = [];
+      var seed = function (p) { if (!removed[p] && isBg(p)) { removed[p] = 1; stack.push(p); } };
+      for (var x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+      for (var y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+      while (stack.length) {
+        var q = stack.pop(), qx = q % w, qy = (q - qx) / w;
+        if (qx > 0) seed(q - 1);
+        if (qx < w - 1) seed(q + 1);
+        if (qy > 0) seed(q - w);
+        if (qy < h - 1) seed(q + w);
+      }
+    }
+    for (var r = 0; r < n; r++) if (removed[r]) { var j = r * 4; d[j] = 0; d[j + 1] = 0; d[j + 2] = 0; d[j + 3] = 0; }
+    var halo = opt.haloStrength != null ? Math.max(0, Math.min(100, +opt.haloStrength || 0)) : (opt.halo ? 100 : 0);
+    if (halo > 0) stripHalo(out, removed, bg, tol, halo);
+    var shrink = Math.max(0, Math.min(2, Math.round(+opt.shrink || 0)));
+    for (var e = 0; e < shrink; e++) shrinkEdge(out);
+    return out;
+  }
+  // Light anti-alias halo: pixels that touch a removed pixel and look like a blend of the background with the sprite.
+  // A candidate is removed only when it is closer to the background colour than to the sprite colour next to it,
+  // so a light sprite (for example white wool) on a light background keeps its own edge pixels.
+  // strength 1..100: 100 = the original full cleanup (repeat until stable, limit tol + 48). Lower values do fewer passes
+  // and only accept pixels closer to the background, so less of the edge is removed.
+  function stripHalo(im, removed, bg, tol, strength) {
+    strength = strength == null ? 100 : strength;
+    var w = im.width, h = im.height, d = im.data, n = w * h, limit = Math.min(255, tol + Math.round(48 * strength / 100));
+    var maxPass = strength >= 100 ? 64 : Math.max(1, Math.ceil(strength / 12));
+    // from strength 50 up, neutral light pixels are joined by any edge pixel that is very close to the background colour
+    var nearBg = strength >= 50 ? Math.round(tol + (strength - 50) / 50 * 24) : -1;
+    // Repeat until stable: an upscaled export (for example 14×) turns a 1-pixel halo into a band several pixels wide.
+    for (var pass = 0; pass < maxPass; pass++) {
+      var mark = [];
+      for (var p = 0; p < n; p++) {
+        var i = p * 4; if (removed[p] || d[i + 3] < 128) continue;
+        // only neutral (grey) pixels can be a light halo from a grey backdrop; coloured or cream sprite pixels are kept.
+        // Strong cleanup may also take a slightly tinted pixel, but only when it is very close to the background colour.
+        var chroma = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+        if (chroma > 10 && !(nearBg >= 0 && bgDist(d, i, bg) <= nearBg && chroma <= 24)) continue;
+        var x = p % w, y = (p - x) / w, touches = false, sr = 0, sg = 0, sb = 0, sn = 0, far = [0];
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          var xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          var q = yy * w + xx, j = q * 4;
+          if (removed[q]) { touches = true; continue; }
+          if (d[j + 3] < 128) continue;
+          // sprite-side neighbour: clearly farther from the background colour than this pixel is,
+          // so other pixels of a wide halo band are not mistaken for the sprite
+          if (bgDist(d, j, bg) >= bgDist(d, i, bg) + 24) { sr += d[j]; sg += d[j + 1]; sb += d[j + 2]; sn++; }
+          else if (!far[0] && bgDist(d, j, bg) >= bgDist(d, i, bg) + 12) far[0] = 1;
+        }
+        if (!touches) continue;
+        var db = bgDist(d, i, bg);
+        if (db > limit) continue;
+        // no sprite-coloured neighbour: a thin leftover piece of background, or a light sprite edge; only drop it if it is close to the background
+        if (!sn) {
+          // Wider search: a halo band from an upscaled image can be many pixels wide, so the sprite colour may be farther away.
+          var ref = spriteColorBeyond(p, removed, bg, db, w, h, d);
+          if (ref) { if (db < bgDist(d, i, ref)) mark.push(p); continue; }
+          if (db <= tol + 16 && !far[0]) mark.push(p);
+          continue;
+        }
+        var ds = bgDist(d, i, [sr / sn, sg / sn, sb / sn]);
+        if (db < ds) mark.push(p);
+      }
+      if (!mark.length) break;
+      mark.forEach(function (m) { removed[m] = 1; var k = m * 4; d[k] = 0; d[k + 1] = 0; d[k + 2] = 0; d[k + 3] = 0; });
+    }
+  }
+  // Edge shrink: remove the outermost ring of opaque pixels (4-connected to a transparent pixel or the image border).
+  function shrinkEdge(im) {
+    var w = im.width, h = im.height, d = im.data, kill = [];
+    var clear = function (x, y) { return x < 0 || y < 0 || x >= w || y >= h || d[(y * w + x) * 4 + 3] < 128; };
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = (y * w + x) * 4; if (d[i + 3] < 128) continue;
+      if (clear(x - 1, y) || clear(x + 1, y) || clear(x, y - 1) || clear(x, y + 1)) kill.push(i);
+    }
+    kill.forEach(function (i) { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 0; });
+  }
+  // Alpha threshold: alpha below t becomes 0, alpha at or above t becomes 255.
+  function applyAlphaThreshold(im, t) {
+    var d = im.data; t = Math.max(1, Math.min(255, Math.round(t) || 128));
+    for (var i = 0; i < d.length; i += 4) { if (d[i + 3] < t) { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 0; } else d[i + 3] = 255; }
+  }
+  // Nearest opaque pixel within 16 px (Chebyshev) whose colour is clearly farther from the background than the candidate's.
+  function spriteColorBeyond(p, removed, bg, db, w, h, d) {
+    var x = p % w, y = (p - x) / w;
+    for (var rad = 2; rad <= 16; rad++) {
+      var sr = 0, sg = 0, sb = 0, sn = 0;
+      for (var dy = -rad; dy <= rad; dy++) for (var dx = -rad; dx <= rad; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+        var xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        var q = yy * w + xx, j = q * 4;
+        if (removed[q] || d[j + 3] < 128) continue;
+        if (bgDist(d, j, bg) >= db + 24) { sr += d[j]; sg += d[j + 1]; sb += d[j + 2]; sn++; }
+      }
+      if (sn) return [sr / sn, sg / sn, sb / sn];
+    }
+    return null;
+  }
+  function touchesRemoved(q, removed, w, h) {
+    var x = q % w, y = (q - x) / w;
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      var xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      if (removed[yy * w + xx]) return true;
+    }
+    return false;
+  }
   // ---------------- pipeline ----------------
   function toImageData(bmp, maxSide) {
     var s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
@@ -260,6 +395,67 @@
       out.data[o + 3] = a / n >= 128 ? 255 : 0;
     }
     return out;
+  }
+  // Same box filter as boxDown, but to an independent width AND height (non-square pixel grids).
+  function boxDownWH(img, tw, th) {
+    var W = img.width, H = img.height, out = new ImageData(tw, th), d = img.data;
+    for (var ty = 0; ty < th; ty++) for (var tx = 0; tx < tw; tx++) {
+      var x0 = Math.floor(tx * W / tw), x1 = Math.max(x0 + 1, Math.floor((tx + 1) * W / tw));
+      var y0 = Math.floor(ty * H / th), y1 = Math.max(y0 + 1, Math.floor((ty + 1) * H / th));
+      var r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (var y = y0; y < y1 && y < H; y++) for (var x = x0; x < x1 && x < W; x++) { var i = (y * W + x) * 4, al = d[i + 3]; r += d[i] * al; g += d[i + 1] * al; b += d[i + 2] * al; a += al; n++; }
+      var o = (ty * tw + tx) * 4;
+      if (a > 0) { out.data[o] = r / a; out.data[o + 1] = g / a; out.data[o + 2] = b / a; }
+      out.data[o + 3] = n && a / n >= 128 ? 255 : 0;
+    }
+    return out;
+  }
+  // Copy src into a transparent tw x th canvas with its top-left at (ox, oy); parts outside are dropped (crop).
+  function placeOn(src, tw, th, ox, oy) {
+    var out = new ImageData(tw, th);
+    for (var y = 0; y < src.height; y++) {
+      var dy = y + oy; if (dy < 0 || dy >= th) continue;
+      for (var x = 0; x < src.width; x++) {
+        var dx = x + ox; if (dx < 0 || dx >= tw) continue;
+        var a = (y * src.width + x) * 4, b = (dy * tw + dx) * 4;
+        out.data[b] = src.data[a]; out.data[b + 1] = src.data[a + 1]; out.data[b + 2] = src.data[a + 2]; out.data[b + 3] = src.data[a + 3];
+      }
+    }
+    return out;
+  }
+  // Nearest-neighbour resize: copy the source pixel at the centre of each output pixel. No new colours are created.
+  function nearestWH(img, tw, th) {
+    var W = img.width, H = img.height, out = new ImageData(tw, th), d = img.data;
+    for (var ty = 0; ty < th; ty++) {
+      var sy = Math.min(H - 1, Math.floor((ty + 0.5) * H / th));
+      for (var tx = 0; tx < tw; tx++) {
+        var sx = Math.min(W - 1, Math.floor((tx + 0.5) * W / tw));
+        var i = (sy * W + sx) * 4, o = (ty * tw + tx) * 4;
+        if (d[i + 3] >= 128) { out.data[o] = d[i]; out.data[o + 1] = d[i + 1]; out.data[o + 2] = d[i + 2]; out.data[o + 3] = 255; }
+      }
+    }
+    return out;
+  }
+  // Map an image onto an exact tw x th pixel canvas.
+  // fit: "contain" (default: keep proportions, centred or bottom-anchored, transparent padding),
+  //      "stretch" (fill exactly, proportions may change), "cover" (keep proportions, fill, crop the overflow).
+  // anchor: "center" or "bottom" (bottom-center, for standing objects whose feet sit on the bottom edge).
+  function fitToCanvas(img, tw, th, fit, anchor, resample) {
+    var W = img.width, H = img.height, bottom = anchor === "bottom";
+    var sample = resample === "average" ? boxDownWH : nearestWH;
+    if (fit === "stretch") return sample(img, tw, th);
+    if (fit === "cover") {
+      var sc = Math.max(tw / W, th / H);
+      var cw = Math.max(tw, Math.round(W * sc)), ch = Math.max(th, Math.round(H * sc));
+      var big = sample(img, cw, ch);
+      var cx = Math.floor((cw - tw) / 2), cy = bottom ? ch - th : Math.floor((ch - th) / 2);
+      return placeOn(big, tw, th, -cx, -cy);
+    }
+    var s = Math.min(tw / W, th / H);
+    var dw = Math.max(1, Math.min(tw, Math.round(W * s))), dh = Math.max(1, Math.min(th, Math.round(H * s)));
+    var small = sample(img, dw, dh);
+    var ox = Math.floor((tw - dw) / 2), oy = bottom ? th - dh : Math.floor((th - dh) / 2);
+    return placeOn(small, tw, th, ox, oy);
   }
   var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   function quantize(img, pal, dither) {
@@ -333,10 +529,12 @@
     s += "[resource]\nanimations = [{\n\"frames\": [" + L.rects.map(function (r, i) { return "{\n\"duration\": 1.0,\n\"texture\": SubResource(\"AtlasTexture_" + i + "\")\n}"; }).join(", ") + "],\n\"loop\": true,\n\"name\": &\"default\",\n\"speed\": " + fps.toFixed(1) + "\n}]\n";
     return s;
   }
-  function unityTxt(L, base) {
+  function unityTxt(L, base, anchor) {
     return "PixelSnap sprite sheet: " + base + ".png (" + L.sheet.width + "x" + L.sheet.height + ", " + L.rects.length + " frames, " + L.cols + " columns x " + L.rows + " rows)\r\n\r\n" +
       "Unity import settings (Inspector):\r\n  Texture Type: Sprite (2D and UI)\r\n  Sprite Mode: Multiple\r\n  Filter Mode: Point (no filter)\r\n  Compression: None\r\n\r\n" +
       "Sprite Editor > Slice:\r\n  Type: Grid By Cell Size\r\n  Pixel Size: X " + L.fw + "  Y " + L.fh + "\r\n  Offset: X 0  Y 0\r\n  Padding: X " + L.pad + "  Y " + L.pad + "\r\n  Keep Empty Rects: on (keeps frame numbering when the last row is not full)\r\n\r\n" +
+      "  Suggested Pivot: " + (anchor === "bottom" ? "Bottom (0.5, 0)" : "Bottom (0.5, 0) for standing sprites; Center (0.5, 0.5) for items and tiles") + "\r\n" +
+      "  Pixels Per Unit: 32 (for 32 px tiles at x1; multiply by the export upscale if you use a larger export)\r\n\r\n" +
       "Frames are ordered left-to-right, top-to-bottom. Unity has no built-in importer for the JSON file; use it with Phaser or an Aseprite-JSON importer.\r\n";
   }
   // minimal ZIP writer (stored, no compression)
@@ -688,10 +886,71 @@
     return bytes;
   }
 
+  // ---------------- preview watermark (free plan) ----------------
+  // A free browser must never get a clean, Pro-locked result on screen (screenshot / right-click save).
+  // exportLocks() mirrors apiExport() in worker.js EXACTLY (same limits, same feature names, same order): keep both in sync (tests/watermark.test.mjs checks it).
+  // previewLocks() is the same list WITHOUT "format": the preview is always a PNG-style picture, so choosing SVG / chart formats leaks nothing.
+  var FREE_LIMITS = { maxWidth: 64, maxHeight: 512, maxScale: 4 };
+  var FREE_PALETTES = ["auto8", "pico8", "gameboy"];
+  var WM_TEXT = "PIXELSNAP PRO";
+  var quotaLeft = null; // free exports left today (null = unknown or Pro), 0 = used up
+  var quotaReset = null; // ISO time when the free quota resets
+  // s = settings(), d = { w, h (widest / tallest result, before upscale), frames, format }, st = { isPro }
+  function exportLocks(s, d, st) {
+    var f = [];
+    if (st.isPro) return f;
+    if (d.w > FREE_LIMITS.maxWidth) f.push("width");
+    if (d.h > FREE_LIMITS.maxHeight) f.push("height");
+    if (s.scale > FREE_LIMITS.maxScale) f.push("scale");
+    if (d.frames > 1) f.push("spritesheet");
+    if (FREE_PALETTES.indexOf(s.palette) < 0) f.push("palette");
+    if (s.dither === "floyd") f.push("dither");
+    if (d.format !== "png") f.push("format");
+    return f;
+  }
+  function previewLocks(s, d) { return exportLocks(s, d, { isPro: false }).filter(function (f) { return f !== "format"; }); }
+  // st = { isPro, remaining, status: "loading" | "ok" | "failed" }. { locked, why: "status" | "quota" | "pro" | null, features }.
+  // Never locked for Pro. Free: locked while the plan / quota is unknown (status loading or failed = fail closed), when the quota is gone,
+  // or when a Pro setting is on. The status message wins, then quota (changing settings cannot help once the quota is gone).
+  function previewMark(s, d, st) {
+    if (st.isPro) return { locked: false, why: null, features: [] };
+    var feats = previewLocks(s, d), spent = typeof st.remaining === "number" && st.remaining <= 0, unknown = st.status === "loading" || st.status === "failed";
+    return { locked: unknown || spent || feats.length > 0, why: unknown ? "status" : spent ? "quota" : feats.length ? "pro" : null, features: feats };
+  }
+  // integer upscale factor so a tiny sprite gets a watermark that is readable (never above 2048 px on a side)
+  function previewFactor(w, h, target) { var m = Math.max(w, h, 1); return Math.max(1, Math.min(Math.ceil(target / m), Math.floor(2048 / m))); }
+  function upscaleNearest(im, f) {
+    if (f <= 1) return im;
+    var W = im.width, H = im.height, out = new ImageData(W * f, H * f), src = new Uint32Array(im.data.buffer, im.data.byteOffset, W * H), dst = new Uint32Array(out.data.buffer), OW = W * f;
+    for (var y = 0; y < H * f; y++) { var sy = Math.floor(y / f) * W, o = y * OW; for (var x = 0; x < OW; x++) dst[o + x] = src[sy + Math.floor(x / f)]; }
+    return out;
+  }
+  // Two layers. 1) translucent light / dark diagonal stripes (+30 deg, odd non-integer period, so they never line up with the sprite's cells):
+  // every flat cell is cut by several tints, which defeats a per-cell majority vote. 2) the diagonal (-30 deg) repeating text, dark outline + light fill, strong contrast.
+  // Light and dark both appear everywhere, so it reads on dark and light sprites, and the stripes are faint enough to leave the silhouette and palette judgeable.
+  // Returns the number of text tiles drawn.
+  function drawWatermark(ctx, w, h) {
+    var m = Math.min(w, h), u = Math.max(9, Math.round(m / (m < 256 ? 8 : 9))), n = 0, row = 0, k = 0, diag = Math.ceil(Math.sqrt(w * w + h * h));
+    ctx.save();
+    ctx.translate(w / 2, h / 2); ctx.rotate(Math.PI / 6);
+    var bw = Math.max(5.3, u * 0.47) + 0.37;
+    for (var bx = -diag; bx < diag; bx += bw, k++) { ctx.fillStyle = k % 2 ? "rgba(0,0,0,0.19)" : "rgba(255,255,255,0.2)"; ctx.fillRect(bx, -diag, bw, diag * 2); }
+    ctx.rotate(-Math.PI / 3);
+    ctx.font = "bold " + u + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(3, u / 2.6);
+    var tw = (ctx.measureText && ctx.measureText(WM_TEXT).width) || u * 8, sx = tw + u * 1.2, sy = u * 2.2;
+    for (var y = -diag; y <= diag; y += sy, row++) for (var x = -diag + (row % 2 ? sx / 2 : 0); x <= diag; x += sx) {
+      ctx.strokeStyle = "rgba(0,0,0,0.72)"; ctx.strokeText(WM_TEXT, x, y);
+      ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillText(WM_TEXT, x, y);
+      n++;
+    }
+    ctx.restore();
+    return n;
+  }
+
   var sources = []; // ImageData (capped 1024)
   var lastPal = null, isPro = false; // palette used by the last render; plan of this browser
   function settings() {
-    return { width: +$("width").value, palette: $("palette").value, ncol: +$("ncol").value, dither: $("dither").value, gridfix: $("gridfix").checked, outline: $("outline").checked, scale: +$("scale").value,
+    return { width: +$("width").value, height: $("height") ? +$("height").value : 0, lockAspect: !$("lockAspect") || $("lockAspect").checked, fit: $("fitMode") ? $("fitMode").value : "contain", resample: $("resample") ? $("resample").value : "nearest", anchor: $("anchorMode") ? $("anchorMode").value : "center", palette: $("palette").value, ncol: +$("ncol").value, dither: $("dither").value, gridfix: $("gridfix").checked, outline: $("outline").checked, scale: +$("scale").value,
       padding: +$("padding").value, trim: $("trim").checked, fps: Math.max(1, Math.min(60, +$("fps").value || 10)) };
   }
   function buildPalette(s, smalls) {
@@ -703,10 +962,17 @@
   }
   function processAll() {
     var s = settings(), info = "", found = 0;
-    var smalls = sources.map(function (src) {
+    var bgOpt = bgSettings();
+    var inputs = bgOpt ? sources.map(function (src) { return removeBackground(src, bgOpt); }) : sources;
+    var smalls = inputs.map(function (src) {
       if (s.gridfix) {
         var g = detectGrid(src);
-        if (g) { found++; info = F("Pixel grid found: about {x} × {y} px", "偵測到像素格約 {x} × {y} px", { x: g.x.p.toFixed(2), y: g.y.p.toFixed(2) }); return gridResample(src, src.width, src.height, g.x, g.y); }
+        if (g) { found++; info = F("Pixel grid found: about {x} × {y} px", "偵測到像素格約 {x} × {y} px", { x: g.x.p.toFixed(2), y: g.y.p.toFixed(2) }); var nat = gridResample(src, src.width, src.height, g.x, g.y); return s.lockAspect ? nat : fitToCanvas(nat, s.width, s.height, s.fit, s.anchor, s.resample); }
+      }
+      if (!s.lockAspect) return fitToCanvas(src, s.width, s.height, s.fit, s.anchor, s.resample);
+      if ($("resample") && s.resample === "nearest") {
+        var tw = Math.min(s.width, src.width);
+        return nearestWH(src, tw, Math.max(1, Math.round(src.height * tw / src.width)));
       }
       return boxDown(src, Math.min(s.width, src.width));
     });
@@ -717,17 +983,80 @@
   }
 
   var results = [], timer = null;
+  var frameCanvases = [], painted = { res: null, locked: null }, wmKey = "";
+  // plan / quota status of /api/status: "loading" until the first answer, "failed" after an error (fail closed), "ok" after a good answer
+  var statusState = "loading", lastStatusAt = 0, statusReq = null, statusAgain = false, statusFails = 0, statusRetry = null;
+  var STATUS_BACKOFF = [5000, 15000, 30000];
   function render() {
     if (!sources.length) return;
     results = processAll();
-    var r = results[0], out = $("out");
-    out.width = r.width; out.height = r.height; out.getContext("2d").putImageData(r, 0, 0);
+    document.dispatchEvent(new CustomEvent("pixelsnap:palette", { detail: { palette: $("palette").value, colors: lastPal ? lastPal.map(function (c) { return c.slice(); }) : null } }));
+    var r = results[0];
+    if ($("lockAspect") && $("lockAspect").checked && $("height")) { var hh = Math.max(+$("height").min, Math.min(+$("height").max, r.height)); $("height").value = hh; $("hv").textContent = hh; if ($("heightInput") && document.activeElement !== $("heightInput")) $("heightInput").value = hh; }
     $("dim").textContent = r.width + "×" + r.height + (results.length > 1 ? F(", {n} frames", "，共 {n} 張影格", { n: results.length }) : "");
-    var fr = $("frames"); fr.innerHTML = "";
-    if (results.length > 1) results.forEach(function (im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); fr.appendChild(c); });
+    updateOutSize();
+    var fr = $("frames"); fr.innerHTML = ""; frameCanvases = [];
+    if (results.length > 1) results.forEach(function () { var c = document.createElement("canvas"); fr.appendChild(c); frameCanvases.push(c); });
+    painted = { res: null, locked: null };
+    paintPreview(); // the visible canvases are only ever painted here: clean while free, watermarked when locked
     $("sheetOpts").hidden = results.length < 2;
     $("export").textContent = results.length > 1 ? T("Export sprite sheet ZIP", "匯出精靈圖 ZIP") : T("Export PNG", "匯出 PNG");
     updateFormat();
+  }
+  // current watermark decision from the live controls + plan + quota + status (same inputs the server sees in /api/export, minus the export format)
+  function currentMark() {
+    var maxW = results.reduce(function (m, r) { return Math.max(m, r.width); }, 0), maxH = results.reduce(function (m, r) { return Math.max(m, r.height); }, 0), fmt = $("format");
+    var m = previewMark(settings(), { w: maxW, h: maxH, frames: results.length, format: fmt ? fmt.value : "png" }, { isPro: isPro, remaining: quotaLeft, status: statusState });
+    m.dims = { w: maxW, h: maxH };
+    return m;
+  }
+  // The clean ImageData lives only in results[]; a locked preview canvas receives pixels that already carry the watermark.
+  function paintCanvas(c, im, locked, target) {
+    if (!locked) { c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); return; }
+    var big = upscaleNearest(im, previewFactor(im.width, im.height, target));
+    c.width = big.width; c.height = big.height;
+    var x = c.getContext("2d"); x.putImageData(big, 0, 0); drawWatermark(x, c.width, c.height); // same task: no clean frame is ever shown
+  }
+  function paintPreview() {
+    if (!results.length) return;
+    var m = currentMark();
+    if (painted.res !== results || painted.locked !== m.locked) {
+      paintCanvas($("out"), results[0], m.locked, 512);
+      frameCanvases.forEach(function (c, i) { paintCanvas(c, results[i], m.locked, 128); });
+      painted = { res: results, locked: m.locked };
+    }
+    showWmHint(m);
+    // an unlocked free preview rests on a quota number: if it is old (another tab may have used the exports), re-check in the background; the answer repaints
+    if (!isPro && !m.locked && !statusReq && Date.now() - lastStatusAt > 30000) refreshStatus();
+  }
+  // Every watermark / paywall message states the free width rule: only the width counts, however tall the image is.
+  function withWidthRule(text, w, already) {
+    w = Math.max(0, +w || 0);
+    if (already) return text;
+    if (w > FREE_LIMITS.maxWidth) return text + " " + proName("width", { w: w }) + ".";
+    return text + " " + F("Free limit: output width up to 64 px, regardless of height (yours: {w} px).", "免費限制：輸出寬度最多 64 px，與高度無關（目前 {w} px）。", { w: w });
+  }
+  // The hint is rebuilt only when what it says changes, so screen readers do not re-announce it and its links keep hover / focus.
+  function showWmHint(m) {
+    var h = $("wmHint"); if (!h) return;
+    var hide = !m.locked || (m.why === "status" && statusState !== "failed");
+    var key = hide ? "hidden" : [m.why, m.dims ? m.dims.w : "", m.features.join(","), m.features.indexOf("width") >= 0 ? m.dims.w : "", m.features.indexOf("height") >= 0 ? m.dims.h : "", quotaReset || "", passOffer ? passOffer.days + ":" + passOffer.price_usd : "", statusState, CUR].join("|");
+    if (key === wmKey) return;
+    wmKey = key; h.textContent = "";
+    if (hide) { h.hidden = true; return; }
+    if (m.why === "status") { h.textContent = withWidthRule(T("Cannot reach the server to check your plan and today's quota, so the preview is watermarked. Retrying…", "無法連線到伺服器確認方案與今日額度，預覽已先加上浮水印，正在重試…"), m.dims ? m.dims.w : 0, false); h.hidden = false; return; }
+    if (m.why === "quota") {
+      h.textContent = T("The preview is watermarked because today's free exports are used up. Pro has no daily limit.", "今天的免費匯出次數已用完，預覽加上了浮水印。Pro 沒有每日次數限制。") +
+        (quotaReset ? " " + F("Resets {t} (your time)", "重置時間：{t}（你的時區）", { t: fmtTime(quotaReset) }) : "");
+    } else {
+      h.textContent = F("The preview is watermarked because a Pro feature is selected: {list}. Upgrade to Pro or choose a free setting to remove it.", "已選用 Pro 功能，預覽加上了浮水印：{list}。升級 Pro 或改用免費設定即可去除。", { list: m.features.map(function (f) { return proName(f, { w: m.dims.w, h: m.dims.h }); }).join(T(", ", "、")) });
+    }
+    var wmW = m.dims ? m.dims.w : 0;
+    h.textContent = withWidthRule(h.textContent, wmW, m.why !== "quota" && m.features.indexOf("width") >= 0);
+    h.appendChild(document.createTextNode(" "));
+    var a = document.createElement("a"); a.href = (PREFIXES[CUR] || "") + "/pricing"; a.textContent = T("Upgrade", "升級 Pro"); h.appendChild(a);
+    if (passOffer) { var b = document.createElement("a"); b.href = passUrl(); b.textContent = F("or a {d}-day pass, US${p}", "或 {d} 日通行證 US${p}", { d: passOffer.days, p: passOffer.price_usd }); h.appendChild(document.createTextNode(" · ")); h.appendChild(b); }
+    h.hidden = false;
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(render, 60); }
 
@@ -738,23 +1067,38 @@
     Promise.all(files.map(function (f) { return createImageBitmap(f); })).then(function (bmps) {
       sources = bmps.map(function (b) { return toImageData(b, 1024); });
       var src = $("src"); src.width = sources[0].width; src.height = sources[0].height; src.getContext("2d").putImageData(sources[0], 0, 0);
-      $("export").disabled = false; msg(""); render();
+      $("export").disabled = false; msg(""); document.dispatchEvent(new CustomEvent("pixelsnap:loaded")); render();
     }).catch(function () { msg(T("Could not read this image file.", "無法讀取這個圖片檔")); });
   }
 
   function msg(t) { $("msg").textContent = t; }
   var passOffer = null; // { days, price_usd } while the one-time Pro pass is on sale
   function passUrl() { return (PREFIXES[CUR] || "") + "/pricing#pass"; }
+  // /api/status: plan + today's quota. Failure (network, non-200, bad body) = fail closed: free previews are watermarked until it works, retried with backoff.
   function refreshStatus() {
-    return api("/api/status").then(function (j) {
-      isPro = j.plan === "pro"; updateFormat();
-      passOffer = j.pass_offer || null;
+    if (statusReq) { statusAgain = true; return statusReq; } // a second call while one is running asks for one more round, so a newer state (activate, export) is never missed
+    statusReq = api("/api/status").then(function (j) {
+      if (j._status !== 200 || (j.plan !== "free" && j.plan !== "pro")) throw new Error("status " + j._status);
+      return j;
+    }).then(statusOk, statusFail).catch(function () {}).then(function () { statusReq = null; if (statusAgain) { statusAgain = false; return refreshStatus(); } });
+    return statusReq;
+  }
+  function statusFail() {
+    statusState = "failed"; clearTimeout(statusRetry);
+    statusRetry = setTimeout(refreshStatus, STATUS_BACKOFF[Math.min(statusFails, STATUS_BACKOFF.length - 1)]); statusFails++;
+    $("plan").textContent = T("Cannot reach the server.", "無法連線到伺服器");
+    paintPreview();
+  }
+  function statusOk(j) {
+    statusState = "ok"; lastStatusAt = Date.now(); statusFails = 0; clearTimeout(statusRetry);
+    isPro = j.plan === "pro"; quotaLeft = isPro || typeof j.remaining !== "number" ? null : j.remaining; quotaReset = j.resetAt || null;
+    passOffer = j.pass_offer || null; updateFormat(); paintPreview(); // watermark follows plan + quota at once
       var manage = ' · <a href="' + (ZH ? "/zh-tw/license" : "/license") + '">' + T("Manage / lost key", "管理／找回授權碼") + "</a>";
       if (j.plan === "pro" && j.kind === "pass" && j.expires_at) {
         store.set("ps_pass_until", j.expires_at);
         var left = Date.parse(j.expires_at) - Date.now();
-        $("plan").innerHTML = F("Plan: <b>Pro pass</b> (ends {t})", "方案：<b>Pro 通行證</b>（{t} 結束）", { t: fmtTime(j.expires_at) }) +
-          (left < 864e5 ? ' · <a href="' + (PREFIXES[CUR] || "") + '/pricing">' + T("Keep Pro", "繼續使用 Pro") + "</a>" : "") + manage;
+        $("plan").innerHTML = F("Plan: <b>Pro pass</b> (ends {t}, your time)", "方案：<b>Pro 通行證</b>（{t} 結束，你的時區）", { t: fmtTime(j.expires_at) }) +
+          (left < 864e5 ? ' · <a href="' + (PREFIXES[CUR] || "") + '/pricing#monthly">' + T("Keep Pro", "繼續使用 Pro") + "</a> <small>" + T("(monthly plan; you get a new key)", "（月繳方案，會拿到新的授權碼）") + "</small>" : "") + manage;
       } else if (j.plan === "pro") { $("plan").innerHTML = (j.expires_at ? F("Plan: <b>Pro</b> (until {d})", "方案：<b>Pro</b>（到 {d}）", { d: j.expires_at.slice(0, 10) }) : T("Plan: <b>Pro</b>", "方案：<b>Pro</b>")) + manage; }
       else {
         if (j.shared) msg(T("This key was used on too many browsers today; Pro is paused on this browser until tomorrow.", "這組授權碼今天在太多瀏覽器使用，這個瀏覽器的 Pro 暫停到明天。"));
@@ -764,11 +1108,11 @@
           (j.resetAt ? '<br><small>' + F("Resets {t} (your time)", "重置時間：{t}（你的時區）", { t: fmtTime(j.resetAt) }) + "</small>" : "") +
           ' · <a href="' + (PREFIXES[CUR] || "") + "/pricing" + '">' + T("Upgrade", "升級 Pro") + "</a>" + passLink(" · ");
       }
-    }).catch(function () { $("plan").textContent = T("Cannot reach the server.", "無法連線到伺服器"); });
   }
 
   function download(blob, name) { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
-  function scaled(im, k) { var c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; var x = c.getContext("2d"); var t = document.createElement("canvas"); t.width = im.width; t.height = im.height; t.getContext("2d").putImageData(im, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, c.width, c.height); return c; }
+  // Integer upscale by copying pixels (nearest neighbour): no smoothing, no new colours, alpha copied as is. k = 1 gives the native size.
+  function scaled(im, k) { k = Math.max(1, Math.round(+k || 1)); var c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").putImageData(k === 1 ? im : upscaleNearest(im, k), 0, 0); return c; }
   function toCanvas(im) { var c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(im, 0, 0); return c; }
   function pngBytes(canvas) { return new Promise(function (res) { canvas.toBlob(function (b) { b.arrayBuffer().then(function (ab) { res(new Uint8Array(ab)); }); }, "image/png"); }); }
 
@@ -855,6 +1199,8 @@
 
   $("export").addEventListener("click", function () {
     if (!results.length) return;
+    if (!manualValuesValid()) return;
+    clearTimeout(timer); render();
     var s = settings(), fmt = $("format").value;
     if (fmt !== "png" && results.length > 1) { msg(T("Choose a single image for this export format.", "這個匯出格式請只選一張圖片。")); return; }
     var maxW = results.reduce(function (m, r) { return Math.max(m, r.width); }, 0), maxH = results.reduce(function (m, r) { return Math.max(m, r.height); }, 0);
@@ -863,14 +1209,16 @@
       .then(function (j) {
         if (j._status === 402) {
           var fs = j.features || [];
-          if (fs.length === 1 && fs[0] === "format" && PAYWALL[fmt]) msgUp(T(PAYWALL[fmt][0], PAYWALL[fmt][1]));
-          else if (fs.indexOf("format") >= 0) msgUp(F("Pro needed for: {list}. Choose PNG with the free settings to export for free, or upgrade.", "需要 Pro：{list}。選擇 PNG 並使用免費設定即可免費匯出，或升級 Pro。", { list: fs.map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) }));
-          else msgUp(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: fs.map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) }));
+          var pay = function (text) { msgUp(withWidthRule(text, maxW, fs.indexOf("width") >= 0 && maxW > FREE_LIMITS.maxWidth)); };
+          if (fs.length === 1 && fs[0] === "format" && PAYWALL[fmt]) pay(T(PAYWALL[fmt][0], PAYWALL[fmt][1]));
+          else if (fs.indexOf("format") >= 0) pay(F("Pro needed for: {list}. Choose PNG with the free settings to export for free, or upgrade.", "需要 Pro：{list}。選擇 PNG 並使用免費設定即可免費匯出，或升級 Pro。", { list: fs.map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) }));
+          else pay(F("Pro needed for: {list}. Change the settings to export for free, or upgrade.", "需要 Pro：{list}。可改用免費設定匯出，或升級 Pro。", { list: fs.map(function (f) { return proName(f, { w: maxW, h: maxH }); }).join(T(", ", "、")) }));
           return;
         }
-        if (j._status === 429) { msgUp(F("You used today's {n} free exports. Resets {t}.", "今天的 {n} 次免費匯出已用完，重置時間 {t}。", { n: j.limit, t: fmtTime(j.resetAt) })); refreshStatus(); return; }
+        if (j._status === 429) { quotaLeft = 0; quotaReset = j.resetAt || quotaReset; paintPreview(); msgUp(F("You used today's {n} free exports. Resets {t}.", "今天的 {n} 次免費匯出已用完，重置時間 {t}。", { n: j.limit, t: fmtTime(j.resetAt) })); refreshStatus(); return; }
         if (j._status === 403) { msg(T("This key was used on too many browsers today.", "這組授權碼今天在太多瀏覽器使用。")); return; }
         if (!j.ok) { msg(T("Export failed, please try again.", "匯出失敗，請稍後再試")); return; }
+        if (j.plan !== "pro" && typeof j.remaining === "number") { quotaLeft = j.remaining; quotaReset = j.resetAt || quotaReset; paintPreview(); } // quota just used up -> watermark now, refreshStatus confirms it
         var k = s.scale, done;
         if (fmt !== "png") {
           done = (fmt === "stitch" || fmt === "bead" ? loadCjk(CUR) : Promise.resolve(null)).then(function (cjk) { if (!exportFormat(fmt, s, cjk)) throw "stop"; });
@@ -883,7 +1231,7 @@
               { name: base + ".png", data: png },
               { name: base + ".json", data: asepriteJson(L, base, s.fps, location.origin) },
               { name: base + ".tres", data: godotTres(L, base, s.fps) },
-              { name: "IMPORT-UNITY.txt", data: unityTxt(L, base) }
+              { name: "IMPORT-UNITY.txt", data: unityTxt(L, base, !s.lockAspect ? s.anchor : "center") }
             ]), base + ".zip");
           });
         }
@@ -892,7 +1240,96 @@
       .then(function () { $("export").disabled = false; });
   });
 
-  ["width", "ncol", "scale"].forEach(function (id) { $(id).addEventListener("input", function () { $({ width: "wv", ncol: "nv", scale: "sv" }[id]).textContent = $(id).value; if (id !== "scale") schedule(); }); });
+  ["width", "height", "ncol", "scale"].forEach(function (id) { if (!$(id)) return; $(id).addEventListener("input", function () { $({ width: "wv", height: "hv", ncol: "nv", scale: "sv" }[id]).textContent = $(id).value; if (id !== "scale") schedule(); else paintPreview(); }); });
+  // Manual entries update the same sliders, so existing free and Pro checks still apply.
+  var manualControls = [];
+  ["width", "height", "ncol", "scale"].forEach(function (id) {
+    var slider = $(id), field = $(id + "Input"), error = $(id + "Error");
+    if (!field || !error) return;
+    var min = +slider.min, max = +slider.max;
+    var rangeMessage = field.getAttribute("data-range-error");
+    var integerMessage = field.getAttribute("data-integer-error");
+    function showError(text) {
+      if (error.textContent !== text) error.textContent = text;
+      error.hidden = !text;
+      field.setAttribute("aria-invalid", text ? "true" : "false");
+    }
+    function validate(showEmpty) {
+      var raw = field.value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); });
+      var text = "";
+      if (/^-?\d+$/.test(raw)) {
+        var n = Number(raw);
+        if (!Number.isSafeInteger(n) || n < min || n > max) text = rangeMessage;
+      } else {
+        text = integerMessage;
+      }
+      if (!text) {
+        showError("");
+        var value = String(Number(raw));
+        if (slider.value !== value) {
+          slider.value = value;
+          slider.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        return true;
+      }
+      showError(raw === "" && !showEmpty ? "" : text);
+      if (raw === "" && !showEmpty) field.setAttribute("aria-invalid", "true");
+      return false;
+    }
+    slider.addEventListener("input", function (e) {
+      // Preserve the user's typing (for example, leading zeroes) until they finish.
+      if (document.activeElement !== field || field.getAttribute("aria-invalid") === "true" || field.value === "") {
+        field.value = slider.value;
+      } else {
+        var normalized = field.value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); });
+        if (Number(normalized) !== Number(slider.value)) field.value = slider.value;
+      }
+      showError("");
+    });
+    field.addEventListener("input", function () { validate(false); });
+    field.addEventListener("change", function () {
+      if (validate(true)) field.value = slider.value;
+    });
+    field.addEventListener("blur", function () { validate(true); });
+    field.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (validate(true)) field.value = slider.value;
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        field.value = slider.value;
+        showError("");
+      } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        var current = +slider.value;
+        var wasInvalid = !validate(false);
+        var next = current + (e.key === "ArrowUp" ? 1 : -1);
+        if (wasInvalid) next = current;
+        if (next < min || next > max) {
+          field.value = String(next);
+          validate(true);
+          return;
+        }
+        field.value = String(next);
+        validate(true);
+      }
+    });
+    manualControls.push({ id: id, field: field, validate: validate });
+  });
+  function manualValuesValid() {
+    var first = null;
+    manualControls.forEach(function (c) {
+      if (c.id === "ncol" && $("palette").value !== "autoN") return;
+      if (!c.validate(true) && !first) first = c.field;
+    });
+    if (first) {
+      msg(first.closest(".slider-control").querySelector(".manual-error").textContent);
+      first.focus();
+      return false;
+    }
+    return true;
+  }
   ["palette", "dither", "gridfix", "outline", "custom"].forEach(function (id) { $(id).addEventListener("input", function () { $("ncolWrap").hidden = $("palette").value !== "autoN"; $("customWrap").hidden = $("palette").value !== "custom"; schedule(); }); });
   $("file").addEventListener("change", function (e) { loadFiles(e.target.files); });
   var drop = $("drop");
@@ -910,7 +1347,127 @@
     }).catch(function () { msg(T("Cannot reach the server.", "無法連線到伺服器")); });
   });
   $("deact").addEventListener("click", function () { license = ""; store.del(LS_KEY); msg(T("License key removed.", "已移除授權碼")); refreshStatus(); });
-  if (window.__PIXELSNAP_TEST__) window.__PIXELSNAP_TEST__({ detectGrid: detectGrid, layoutSheet: layoutSheet, zip: zip });
+
+  // ---------------- export size presets, output size, background removal controls ----------------
+  var bgColorManual = false, bgPicking = false;
+  function bgSettings() {
+    if (!$("bgRemove") || !$("bgRemove").checked) return null;
+    return { color: hexToRgb($("bgColor").value), tolerance: +$("bgTol").value, mode: $("bgMode").value === "all" ? "all" : "flood",
+      haloStrength: $("bgHalo") ? +$("bgHalo").value : 0, shrink: $("bgShrink") ? +$("bgShrink").value : 0,
+      alphaThreshold: $("bgAlphaOn") && $("bgAlphaOn").checked ? +$("bgAlpha").value : null };
+  }
+  function updateOutSize() {
+    var el = $("outSize"); if (!el) return;
+    if (!results.length) { el.textContent = ""; return; }
+    var k = Math.max(1, +$("scale").value || 1), fmt = $("format") ? $("format").value : "png";
+    if (fmt === "indexed") { var r0 = results[0]; el.textContent = F("Download size: {w}×{h} px (×1, indexed PNG)", "下載尺寸：{w}×{h} px（×1，索引色 PNG）", { w: r0.width, h: r0.height }); return; }
+    if (results.length > 1 && fmt === "png") {
+      var L = layoutSheet(results, { scale: k, padding: +$("padding").value, trim: $("trim").checked });
+      el.textContent = F("Download size: sprite sheet {w}×{h} px (×{k})", "下載尺寸：精靈圖 {w}×{h} px（×{k}）", { w: L.sheet.width, h: L.sheet.height, k: k });
+      return;
+    }
+    var r = results[0];
+    el.textContent = k === 1 ? F("Download size: {w}×{h} px (×1, original pixel size)", "下載尺寸：{w}×{h} px（×1，原始像素大小）", { w: r.width, h: r.height })
+      : F("Download size: {w}×{h} px (×{k}, nearest-neighbor)", "下載尺寸：{w}×{h} px（×{k}，最近鄰縮放）", { w: r.width * k, h: r.height * k, k: k });
+  }
+  function syncPresetState() {
+    var locked = !$("lockAspect") || $("lockAspect").checked;
+    document.querySelectorAll("#widthPresets [data-width]").forEach(function (b) {
+      var pw = +b.dataset.width, ph = b.dataset.h ? +b.dataset.h : pw, on;
+      if (locked) on = pw === ph && pw === +$("width").value;
+      else on = pw === +$("width").value && (!$("height") || ph === +$("height").value);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    document.querySelectorAll("#scalePresets [data-scale]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.scale === +$("scale").value ? "true" : "false"); });
+  }
+  function setSlider(id, v) {
+    var sl = $(id); sl.value = v; $(id + "Input").value = sl.value; $({ width: "wv", height: "hv", scale: "sv" }[id]).textContent = sl.value;
+    sl.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  document.querySelectorAll("#widthPresets [data-width]").forEach(function (b) { b.addEventListener("click", function () {
+    var pw = +b.dataset.width, ph = b.dataset.h ? +b.dataset.h : pw;
+    if (!$("lockAspect")) { setSlider("width", pw); return; }
+    if (pw !== ph && $("lockAspect").checked) { $("lockAspect").checked = false; syncSizeLock(); }
+    setSlider("width", pw);
+    if (!$("lockAspect").checked) setSlider("height", ph);
+    syncPresetState();
+  }); });
+  var lastMode = null, lastContain = null, trimBeforeContain = true;
+  function syncModeDefaults() {
+    if (!$("lockAspect")) return;
+    var locked = $("lockAspect").checked, grid = !!($("gridfix") && $("gridfix").checked);
+    var mode = (locked ? "locked" : "free") + ":" + (grid ? "grid" : "plain");
+    if ($("resample") && mode !== lastMode) {
+      $("resample").value = (!locked || grid) ? "nearest" : "average";
+      lastMode = mode;
+    }
+    var contain = !locked && $("fitMode") && $("fitMode").value === "contain";
+    if ($("trim") && contain !== lastContain) {
+      if (lastContain !== null) {
+        if (contain) { trimBeforeContain = $("trim").checked; $("trim").checked = false; }
+        else { $("trim").checked = trimBeforeContain; }
+      } else if (contain) $("trim").checked = false;
+      lastContain = contain;
+      if (typeof updateOutSize === "function" && lastMode !== null) updateOutSize();
+    }
+  }
+  if ($("gridfix")) {
+    $("gridfix").addEventListener("input", syncModeDefaults);
+    $("gridfix").addEventListener("change", syncModeDefaults);
+  }
+  if ($("resample")) $("resample").addEventListener("change", schedule);
+
+  // Lock aspect ratio: locked = the classic behaviour (height follows the source proportions). Unlocked = width and height are independent.
+  function syncSizeLock() {
+    if (!$("lockAspect")) return;
+    var locked = $("lockAspect").checked;
+    $("height").disabled = locked; if ($("heightInput")) $("heightInput").disabled = locked;
+    ["fitMode", "anchorMode"].forEach(function (id) { if ($(id)) $(id).disabled = locked; });
+    syncModeDefaults();
+    if ($("sizeOpts")) $("sizeOpts").classList.toggle("ps-locked", locked);
+    if (locked && results.length) { var h = Math.max(+$("height").min, Math.min(+$("height").max, results[0].height)); $("height").value = h; $("hv").textContent = h; if ($("heightInput")) $("heightInput").value = h; }
+  }
+  if ($("lockAspect")) {
+    $("lockAspect").addEventListener("change", function () {
+      // unlocking starts from the height the locked result has now, so the picture does not jump
+      if (!$("lockAspect").checked && results.length) { var h = Math.max(+$("height").min, Math.min(+$("height").max, results[0].height)); $("height").value = h; $("hv").textContent = h; if ($("heightInput")) $("heightInput").value = h; }
+      syncSizeLock(); syncPresetState(); schedule();
+    });
+    ["fitMode", "anchorMode"].forEach(function (id) { if ($(id)) $(id).addEventListener("change", function () { syncModeDefaults(); schedule(); }); });
+    syncSizeLock();
+  }
+  document.querySelectorAll("#scalePresets [data-scale]").forEach(function (b) { b.addEventListener("click", function () { setSlider("scale", +b.dataset.scale); }); });
+  ["width", "height", "scale"].forEach(function (id) { if (!$(id)) return; $(id).addEventListener("input", function () { syncPresetState(); updateOutSize(); }); $(id + "Input").addEventListener("input", function () { syncPresetState(); updateOutSize(); }); });
+  ["format", "padding", "trim"].forEach(function (id) { if ($(id)) $(id).addEventListener("change", updateOutSize); });
+  function autoBgColor() { if (sources.length) { $("bgColor").value = rgbToHex(detectBgColor(sources[0])); } }
+  function bgChanged() {
+    $("bgTolV").textContent = $("bgTol").value; $("bgOpts").hidden = !$("bgRemove").checked;
+    if ($("bgHaloV")) $("bgHaloV").textContent = $("bgHalo").value;
+    if ($("bgShrinkV")) $("bgShrinkV").textContent = $("bgShrink").value;
+    if ($("bgAlphaV")) { $("bgAlphaV").textContent = $("bgAlpha").value; $("bgAlphaWrap").hidden = !$("bgAlphaOn").checked; }
+    schedule();
+  }
+  if ($("bgRemove")) {
+    $("bgRemove").addEventListener("change", function () { if ($("bgRemove").checked && !bgColorManual) autoBgColor(); bgChanged(); });
+    ["bgMode", "bgAlphaOn"].forEach(function (id) { if ($(id)) $(id).addEventListener("change", bgChanged); });
+    ["bgTol", "bgHalo", "bgShrink", "bgAlpha"].forEach(function (id) { if ($(id)) { $(id).addEventListener("input", bgChanged); $(id).addEventListener("change", bgChanged); } });
+    $("bgColor").addEventListener("input", function () { bgColorManual = true; bgChanged(); });
+    $("bgAuto").addEventListener("click", function () { bgColorManual = false; autoBgColor(); bgChanged(); });
+    $("bgPick").addEventListener("click", function () { bgPicking = !bgPicking; $("bgPickHint").hidden = !bgPicking; $("src").style.cursor = bgPicking ? "crosshair" : ""; });
+    $("src").addEventListener("click", function (e) {
+      if (!bgPicking || !sources.length) return;
+      var c = $("src"), rect = c.getBoundingClientRect();
+      var x = Math.floor((e.clientX - rect.left) * c.width / rect.width), y = Math.floor((e.clientY - rect.top) * c.height / rect.height);
+      if (x < 0 || y < 0 || x >= c.width || y >= c.height) return;
+      var px = c.getContext("2d").getImageData(x, y, 1, 1).data;
+      $("bgColor").value = rgbToHex([px[0], px[1], px[2]]); bgColorManual = true;
+      bgPicking = false; $("bgPickHint").hidden = true; c.style.cursor = "";
+      bgChanged();
+    });
+  }
+  document.addEventListener("pixelsnap:loaded", function () { if ($("bgRemove") && !bgColorManual) autoBgColor(); });
+  syncPresetState();
+  if (window.__PIXELSNAP_TEST__) window.__PIXELSNAP_TEST__({ detectGrid: detectGrid, layoutSheet: layoutSheet, zip: zip, removeBackground: removeBackground, detectBgColor: detectBgColor, shrinkEdge: shrinkEdge, applyAlphaThreshold: applyAlphaThreshold, upscaleNearest: upscaleNearest, scaled: scaled, fitToCanvas: fitToCanvas, boxDownWH: boxDownWH, nearestWH: nearestWH, unityTxt: unityTxt, gridResample: gridResample });
   // Deep-link presets from the guides, e.g. /app?width=32&palette=pico8&dither=bayer&gridfix=1&outline=1&scale=4&format=stitch
   (function () {
     var q = new URLSearchParams(location.search), has = function (id, v) { return [].some.call($(id).options, function (o) { return o.value === v; }); };
@@ -923,8 +1480,20 @@
     if (q.get("outline") === "1") $("outline").checked = true;
     var fm = { png: "png", svg: "svg", indexed: "indexed", palette: "palette", gpl: "palette", stitch: "stitch", bead: "bead", csv: "csv" }[q.get("format")]; // e.g. format=stitch (guides) picks the export format
     if (fm && has("format", fm)) $("format").value = fm;
+    var hq = +q.get("height"); if ($("height") && hq >= +$("height").min && hq <= +$("height").max) { $("lockAspect").checked = false; $("height").value = hq; $("hv").textContent = hq; syncSizeLock(); }
+    var fitq = q.get("fit"); if ($("fitMode") && ["contain", "stretch", "cover"].indexOf(fitq) >= 0) $("fitMode").value = fitq;
+    if ($("anchorMode") && q.get("anchor") === "bottom") $("anchorMode").value = "bottom";
+    syncModeDefaults();
+    if ($("resample") && (q.get("resample") === "nearest" || q.get("resample") === "average")) $("resample").value = q.get("resample");
+    ["width", "height", "ncol", "scale"].forEach(function (id) { if ($(id) && $(id + "Input")) $(id + "Input").value = $(id).value; });
+    syncPresetState();
     $("ncolWrap").hidden = $("palette").value !== "autoN"; $("customWrap").hidden = $("palette").value !== "custom";
     updateFormat();
   })();
+  // The free quota is shared by every tab / device of this browser: look again when the tab is shown or focused, and once a minute while a free preview rests on "quota left".
+  function recheckStatus() { if (document.visibilityState === "visible" && Date.now() - lastStatusAt > 5000) refreshStatus(); }
+  document.addEventListener("visibilitychange", recheckStatus);
+  window.addEventListener("focus", recheckStatus);
+  setInterval(function () { if (document.visibilityState === "visible" && !isPro && (quotaLeft === null || quotaLeft > 0)) refreshStatus(); }, 60000);
   refreshStatus();
 })();

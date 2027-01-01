@@ -10,7 +10,7 @@ import { SAMPLE_PDFS } from "./samples.js";
 import { renderPage, SITEMAP_ENTRIES, localPath, lastmod, INDEXNOW_KEY, HEAD_JS } from "./pages.js";
 import { BY, TABLE_LANGS, splitLocale, clientScript } from "./i18n.js";
 
-const FREE_DAILY_EXPORTS = 5;      // per browser/device per UTC day
+const FREE_DAILY_EXPORTS = 15;      // per browser/device per UTC day
 const IP_DAILY_CEILING = 30;       // per IP (/64 for IPv6) per UTC day: stops trivial resets without punishing shared IPs (schools, CGNAT)
 const DEVICES_PER_KEY_PER_DAY = 6; // a Pro key used on more devices than this in one day is treated as shared
 const DEFAULT_CONTACT = "wuyoung877@gmail.com";
@@ -65,18 +65,29 @@ const contactOf = (env) => env.CONTACT_EMAIL || DEFAULT_CONTACT;
 //   PASS_ENABLED=1, POLAR_CHECKOUT_URL_PASS (checkout link of the one-time product), POLAR_PASS_BENEFIT_ID (its own License Keys benefit,
 //   with Expires = PASS_DAYS days), optional PASS_DAYS (default 3, 2..14) and PASS_PRICE_USD (display only, default "3").
 // The expiry itself is enforced twice: Polar stops validating the key after its expires_at, and polarLicense() re-checks expires_at locally.
-// Keys of the pass benefit without an expiry (or with one longer than PASS_MAX_DAYS) are refused, so a mis-set benefit can never become a lifetime key.
-const PASS_MAX_DAYS = 31;
+// A pass key must carry an expiry no further away than PASS_DAYS + 1 day, or it is refused, so a mis-set benefit can never become a long or lifetime key.
+// The pass is recognised only when the Pro benefit id is configured too and differs from the pass benefit id (see passConfigured()).
 const passDays = (env) => { const n = parseInt(env.PASS_DAYS || "3", 10); return Number.isFinite(n) ? Math.max(2, Math.min(14, n)) : 3; };
 const passPrice = (env) => (/^\d{1,3}(\.\d{1,2})?$/.test(env.PASS_PRICE_USD || "") ? env.PASS_PRICE_USD : "3");
+// True when a pass benefit id is set AND the Pro benefit id is set and different. Otherwise pass keys are not recognised at all (a pass benefit id
+// equal to the Pro benefit id would turn Pro subscribers into pass holders; a missing Pro benefit id would let any org key count as Pro).
+const warnedPass = new Set();
+function passConfigured(env) {
+  if (!env.POLAR_PASS_BENEFIT_ID) return false;
+  const ok = !!env.POLAR_BENEFIT_ID && env.POLAR_BENEFIT_ID !== env.POLAR_PASS_BENEFIT_ID;
+  if (!ok) {
+    const why = !env.POLAR_BENEFIT_ID ? "POLAR_BENEFIT_ID is not set" : "POLAR_BENEFIT_ID equals POLAR_PASS_BENEFIT_ID";
+    if (!warnedPass.has(why)) { warnedPass.add(why); console.warn("PixelSnap: Pro pass disabled: " + why + " (set the Pro subscription's License Keys benefit id, different from the pass benefit id)"); }
+  }
+  return ok;
+}
 function passConfig(env) {
   if (env.PASS_ENABLED !== "1" || !env.POLAR_CHECKOUT_URL_PASS || !env.POLAR_PASS_BENEFIT_ID) return null;
   if (checkoutConfig(env).provider !== "polar" || !env.POLAR_ORGANIZATION_ID) return null;
+  if (!passConfigured(env)) return null;
   return { url: env.POLAR_CHECKOUT_URL_PASS, days: passDays(env), price: passPrice(env) };
 }
-const passExpiryOk = (exp) => { const t = Date.parse(exp || ""); return Number.isFinite(t) && t - Date.now() <= PASS_MAX_DAYS * 864e5 + 36e5; };
-// A one-time order (Lemon Squeezy / Stripe webhooks) becomes a Pro pass instead of a lifetime key while the pass is switched on.
-const oneTimeExpiry = (env) => (env.PASS_ENABLED === "1" ? new Date(Date.now() + passDays(env) * 864e5).toISOString() : null);
+const passExpiryOk = (env, exp) => { const t = Date.parse(exp || ""); return Number.isFinite(t) && t - Date.now() <= passDays(env) * 864e5 + 864e5; };
 
 // ---------- license / plan ----------
 const PS_KEY = /^PS-[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/;
@@ -93,21 +104,30 @@ async function polarLicense(env, key) {
   if (!env.POLAR_ORGANIZATION_ID) return null;
   const h = await sha256("polar|" + key);
   const row = await env.DB.prepare("SELECT status, expires_at, checked_at, provider FROM ext_licenses WHERE key_hash = ?").bind(h).first();
-  const ok = (r, kind) => r && r.status === "granted" && !(r.expires_at && Date.parse(r.expires_at) < Date.now())
-    ? { plan: "pro", expires_at: r.expires_at || null, provider: "polar", kind: (kind || (r.provider === "polar-pass" ? "pass" : "pro")) } : null;
+  const ok = (r, kind) => {
+    if (!r || r.status !== "granted") return null;
+    if (r.expires_at && Date.parse(r.expires_at) < Date.now()) return null;
+    const k = kind || (r.provider === "polar-pass" ? "pass" : "pro");
+    if (k === "pass" && (!passConfigured(env) || !passExpiryOk(env, r.expires_at))) return null; // cached pass rows follow the same rules
+    if (k === "pro" && env.POLAR_PASS_BENEFIT_ID && !env.POLAR_BENEFIT_ID) return null; // pass configured without the Pro benefit id: do not trust cached "any org key"
+    return { plan: "pro", expires_at: r.expires_at || null, provider: "polar", kind: k };
+  };
   if (row && Date.now() - Date.parse(row.checked_at) < (row.provider === "polar-pass" ? POLAR_PASS_FRESH_MS : POLAR_FRESH_MS)) return ok(row);
   let status = "invalid", exp = null, isPass = false;
   try {
     const body = { key, organization_id: env.POLAR_ORGANIZATION_ID };
-    if (env.POLAR_BENEFIT_ID && !env.POLAR_PASS_BENEFIT_ID) body.benefit_id = env.POLAR_BENEFIT_ID; // with a pass benefit too, the benefit is checked below
+    // no benefit filter is sent: the benefit of the returned key is checked below (Pro benefit, or pass benefit)
     const r = await fetch((env.POLAR_API_BASE || "https://api.polar.sh") + "/v1/customer-portal/license-keys/validate", {
       method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
     if (r.status === 200) {
       const j = await r.json();
-      isPass = !!env.POLAR_PASS_BENEFIT_ID && j.benefit_id === env.POLAR_PASS_BENEFIT_ID;
-      if (j.organization_id === env.POLAR_ORGANIZATION_ID && (isPass || !env.POLAR_BENEFIT_ID || j.benefit_id === env.POLAR_BENEFIT_ID)) {
+      const passOn = passConfigured(env);
+      isPass = passOn && j.benefit_id === env.POLAR_PASS_BENEFIT_ID;
+      // with a pass benefit configured, non-pass keys must come from the Pro benefit (never "any key of the org")
+      const proOk = env.POLAR_PASS_BENEFIT_ID ? (!!env.POLAR_BENEFIT_ID && j.benefit_id === env.POLAR_BENEFIT_ID) : (!env.POLAR_BENEFIT_ID || j.benefit_id === env.POLAR_BENEFIT_ID);
+      if (j.organization_id === env.POLAR_ORGANIZATION_ID && (isPass || proOk)) {
         status = j.status || "invalid"; exp = j.expires_at || null;
-        if (isPass && !passExpiryOk(exp)) status = "invalid"; // fail closed: a pass key must carry a short expiry
+        if (isPass && !passExpiryOk(env, exp)) status = "invalid"; // fail closed: a pass key must carry a short expiry
       }
     } else if (r.status >= 500 || r.status === 429) throw new Error("polar " + r.status);
   } catch (e) {
@@ -199,7 +219,7 @@ async function apiExport(req, env) {
   // AI grid fix is free up to 64 px output (free competitors offer it; it is the hook, not the paywall)
   if (pro.length) {
     const why = [];
-    if (pro.includes("width")) why.push("free exports are limited to " + FREE_LIMITS.maxWidth + " px wide (this one is " + width + " px wide)");
+    if (pro.includes("width")) why.push("output width over " + FREE_LIMITS.maxWidth + " px (yours: " + width + " px)");
     if (pro.includes("height")) why.push("free exports are limited to " + FREE_LIMITS.maxHeight + " px tall (this one is " + height + " px tall)");
     if (pro.includes("scale")) why.push("free upscale goes up to x" + FREE_LIMITS.maxScale);
     if (pro.includes("spritesheet")) why.push("sprite sheet batches are Pro");
@@ -263,7 +283,8 @@ async function seenEvent(env, id) {
 async function grant(env, { provider, externalId, email, claim, plan, expiresAt }) {
   const existing = await env.DB.prepare("SELECT key FROM licenses WHERE provider = ? AND external_id = ?").bind(provider, externalId).first();
   if (existing) {
-    await env.DB.prepare("UPDATE licenses SET status='active', expires_at=? WHERE key=?").bind(expiresAt, existing.key).run();
+    // a lifetime row (expires_at NULL) never gets an expiry from a later event for the same order/subscription
+    await env.DB.prepare("UPDATE licenses SET status='active', expires_at = CASE WHEN expires_at IS NULL THEN NULL ELSE ? END WHERE key=?").bind(expiresAt, existing.key).run();
     return existing.key;
   }
   const key = newKey();
@@ -293,8 +314,8 @@ async function webhookLemon(req, env) {
   } else if (name === "subscription_expired") {
     await revoke(env, "lemonsqueezy", "sub_" + data.id);
   } else if (name === "order_created" && a.status === "paid" && !a.first_order_item?.subscription_id) {
-    // one-time purchase = lifetime, or a Pro pass (expires) while the pass is switched on
-    await grant(env, { provider: "lemonsqueezy", externalId: "order_" + data.id, email: a.user_email, claim, plan: env.PASS_ENABLED === "1" ? "pass" : "pro", expiresAt: oneTimeExpiry(env) });
+    // one-time purchase = lifetime
+    await grant(env, { provider: "lemonsqueezy", externalId: "order_" + data.id, email: a.user_email, claim, plan: "pro", expiresAt: null });
   } else if (name === "order_refunded") {
     await revoke(env, "lemonsqueezy", "order_" + data.id);
   }
@@ -315,8 +336,8 @@ async function webhookStripe(req, env) {
   if (evt.type === "checkout.session.completed" && o.payment_status === "paid") {
     const ext = o.subscription ? "sub_" + o.subscription : "cs_" + o.id;
     // subscriptions: give 35 days, renewed by invoice.paid
-    const exp = o.subscription ? new Date(Date.now() + 35 * 864e5).toISOString() : oneTimeExpiry(env); // one-time = lifetime, or a Pro pass while it is switched on
-    await grant(env, { provider: "stripe", externalId: ext, email: o.customer_details?.email, claim: o.client_reference_id, plan: !o.subscription && env.PASS_ENABLED === "1" ? "pass" : "pro", expiresAt: exp });
+    const exp = o.subscription ? new Date(Date.now() + 35 * 864e5).toISOString() : null; // one-time = lifetime
+    await grant(env, { provider: "stripe", externalId: ext, email: o.customer_details?.email, claim: o.client_reference_id, plan: "pro", expiresAt: exp });
   } else if (evt.type === "invoice.paid" && o.subscription) {
     const end = o.lines?.data?.[0]?.period?.end;
     const exp = new Date(((end || Date.now() / 1000 + 35 * 86400) + 3 * 86400) * 1000).toISOString();
@@ -350,7 +371,7 @@ export default {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     // /ja/ -> /ja: one canonical URL per page (the root stays "/")
     if (url.pathname !== "/" && url.pathname.endsWith("/") && !url.pathname.startsWith("/api/") && (req.method === "GET" || req.method === "HEAD")) return Response.redirect(url.origin + p + url.search, 301);
-    const origin = env.SITE_URL || url.origin;
+    const origin = "https://pixelsnap.indiepixeltools.com"; // custom domain is canonical (was env.SITE_URL)
     try {
       if (p.startsWith("/api/")) {
         if (p === "/api/status" && req.method === "GET") return apiStatus(req, env);
@@ -393,7 +414,7 @@ export default {
       if (p === "/favicon.svg" || p === "/favicon.ico") return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#1d1b2e"/><rect x="1" y="1" width="3" height="3" fill="#ff5d8f"/><rect x="4" y="4" width="3" height="3" fill="#43d9ad"/><rect x="4" y="1" width="3" height="3" fill="#ffd166"/></svg>', { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
       const { lang, page } = splitLocale(p);
       const opts = { origin, lang, checkout: checkoutConfig(env), manage: manageInfo(env), contact: contactOf(env), freeDaily: FREE_DAILY_EXPORTS, pass: passConfig(env),
-        passSuccess: page === "/success" && url.searchParams.get("pass") === "1" && env.POLAR_PASS_BENEFIT_ID ? passDays(env) : 0 }; // the note stays available to buyers even if the sale is switched off later
+        passSuccess: page === "/success" && url.searchParams.get("pass") === "1" && passConfigured(env) ? passDays(env) : 0 }; // the note stays available to buyers even if the sale is switched off later
       const html = renderPage(page, opts);
       if (!html) return new Response(renderPage("/404", opts), { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...(await securityHeaders()) } });
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120", ...(await securityHeaders()) } });
