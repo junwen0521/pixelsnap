@@ -1,16 +1,27 @@
 # PixelSnap
 
-PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素圖，也能修正 AI 生成的「假像素圖」（格子不是剛好一個像素、邊緣模糊的那種），再批次匯出 sprite sheet 給遊戲引擎用。後端跑在 Cloudflare Workers（免費方案）加 D1，線上版本在 https://pixelsnap.wuyoung877.workers.dev 。
+PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素圖，也能修正 AI 生成的「假像素圖」（格子不是剛好一個像素、邊緣模糊的那種），再批次匯出 sprite sheet 給遊戲引擎用。後端跑在 Cloudflare Workers（免費方案）加 D1，線上版本在 https://pixelsnap.indiepixeltools.com 。
 
 圖片處理全部在瀏覽器裡完成（`src/static/app.js.txt`），圖片不會上傳。Worker 負責送頁面、計算免費匯出次數、驗證授權金鑰和處理付款 webhook（`src/worker.js`）。執行時沒有載入任何第三方程式碼，色盤都是公開的顏色清單（PICO-8、Game Boy、CGA、NES、Endesga 32）。
 
-網站有六種語言：英文在 `/`（x-default），繁體中文 `/zh-tw`、日本語 `/ja`、Español `/es`、Português (Brasil) `/pt-br`、Deutsch `/de`。語言轉址是 `<head>` 裡的一小段 inline script（`pages.js` 裡的 `HEAD_JS`，CSP 用 `worker.js` 算出來的 SHA-256 hash 允許它執行）。有存過的選擇（`ps_lang`）優先；第一次來、而且停在英文頁的訪客，會照瀏覽器語言轉過去，繁體中文只對 zh-TW/HK/MO/Hant 生效，不會轉到簡體，而且那個頁面要真的有該語言版本才轉。爬蟲沒有存過的選擇，所以不會被轉址。`/ja/` 會 301 轉到 `/ja`。
+網站有七種語言：英文在 `/`（x-default），繁體中文 `/zh-tw`、簡體中文 `/zh-cn/app`、日本語 `/ja`、Español `/es`、Português (Brasil) `/pt-br`、Deutsch `/de`。語言轉址是 `<head>` 裡的一小段 inline script（`pages.js` 裡的 `HEAD_JS`，CSP 用 `worker.js` 算出來的 SHA-256 hash 允許它執行）。有存過的選擇（`ps_lang`）優先；第一次來、而且停在英文頁的訪客，會照瀏覽器語言轉過去，繁體中文只對 zh-TW/HK/MO/Hant 生效，不會轉到簡體，而且那個頁面要真的有該語言版本才轉。爬蟲沒有存過的選擇，所以不會被轉址。`/ja/` 會 301 轉到 `/ja`。
+
+
+## 最近更新（2026-12 ～ 2027-01）
+
+- 介面改成霓虹街機夜城風的像素風格（背景、按鈕和字體都換成像素風），邏輯在 `src/neon-theme.js`、`src/neon-style.js`、`src/neon-assets.js`。
+- 新增簡體中文工具頁和 SEO 頁面（`src/seo-dec28-*.js`，入口 `src/worker-seo-dec28.js`），英文、繁中、簡中可以直接切換。
+- 改用自訂網域 https://pixelsnap.indiepixeltools.com 。
+- 可以手動輸入像素寬高，支援非正方形輸出。
+- 免費版匯出加上浮水印預覽，並新增一次性付費的 Pro pass（`src/i18n-pass.js`）。
+- 免費版每天匯出次數從 5 次調成 15 次（2027-01-01）。
+- 新增測試：浮水印、Pro pass、非正方形、匯出尺寸、審查修正項目（`tests/`）。
 
 ## 免費和 Pro
 
 | | 免費 | Pro |
 |---|---|---|
-| 匯出次數 | 每個瀏覽器（裝置 id）每天 5 次，同一 IP 每天最多 30 次；每天 00:00 UTC（台灣 08:00）重置 | 不限 |
+| 匯出次數 | 每個瀏覽器（裝置 id）每天 15 次，同一 IP 每天最多 30 次；每天 00:00 UTC（台灣 08:00）重置 | 不限 |
 | 寬度／放大 | 64 px／×4 | 256 px／×16 |
 | AI 格子修正 | ✔（輸出寬度 64 px 以內） | ✔ |
 | 色盤 | 自動 8 色、PICO-8、Game Boy | 全部＋自訂 HEX＋自動 2 到 64 色＋不限色 |
@@ -54,7 +65,7 @@ PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素�
 ### Polar 設定（建議）
 1. 在 polar.sh 建立 organization，再建立商品「PixelSnap Pro」，設月費（US$4）和年費（US$29）兩個價格。
 2. 幫商品加上 **License Keys** benefit（前綴例如 `PIXELSNAP`）。Polar 會把金鑰寄給買家，也會顯示在客戶入口，訂閱結束時撤銷。
-3. 幫兩個價格各建立結帳連結，成功頁設 `https://pixelsnap.wuyoung877.workers.dev/success`。
+3. 幫兩個價格各建立結帳連結，成功頁設 `https://pixelsnap.indiepixeltools.com/success`。
 4. Worker 的變數／secret：
    - `POLAR_ORGANIZATION_ID`（必填，其他 organization 的金鑰會被拒絕）
    - `POLAR_BENEFIT_ID`（選填，只接受這個 benefit 的金鑰）
@@ -67,7 +78,7 @@ PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素�
 
 給只需要做一件事（例如一張十字繡或拼豆圖樣）的人：**US$3 買 3 天 Pro**，付一次，不是訂閱。做法是再開一個 Polar 商品，有**自己的** License Keys benefit，並設定購買後 N 天到期（Polar 一次性商品的「Expires」從付款時間開始算；訂閱的金鑰不受這個設定影響）。以下 Worker 變數／secret 全部設好之前，網站上不會顯示也不會販售：
 - `PASS_ENABLED=1`
-- `POLAR_CHECKOUT_URL_PASS`：pass 商品的結帳連結（成功頁 `https://pixelsnap.wuyoung877.workers.dev/success?pass=1`）
+- `POLAR_CHECKOUT_URL_PASS`：pass 商品的結帳連結（成功頁 `https://pixelsnap.indiepixeltools.com/success?pass=1`）
 - `POLAR_PASS_BENEFIT_ID`：pass 商品的 License Keys benefit id（也用來辨認 pass 金鑰）
 - 選填 `PASS_DAYS`（預設 3，限制在 2 到 14 之間，必須和 benefit 的到期天數一致）和 `PASS_PRICE_USD`（只用於顯示，預設 `3`）
 
@@ -113,7 +124,7 @@ Godot 4 的 `.tres` 輸出有用 Godot 4.3 headless 載入確認過（3 格，�
 ## 多語言（i18n）
 - `src/i18n.js` 列出語言並組成字串表，`src/i18n-strings.js` 用 `[English, ja, es, pt-BR, de]` 的列來存。英文原文就是 key，所以頁面如果用到沒有對應列的字串，會退回英文，而且 `tests/i18n.test.mjs` 會失敗。英文和繁體中文直接寫在 `src/pages.js` 裡（`t(o, en, zh)`，有 `{placeholders}` 的用 `tf`）。
 - 工具本身的訊息來自 `/static/i18n-<lang>.js`（`window.PS_I18N`，由 `CLIENT_ROWS` 產生），在 `app.js.txt` 裡用 `T()` / `F()` 取用。
-- 首頁、工具、價格頁和教學總覽六種語言都有。隱私權、條款、授權說明、AI 修正頁和引擎匯出頁只有英文和繁體中文（其他語言會連到英文頁，並標示「(EN)」）。教學文章是一篇一篇翻譯的，`langsOf()` 會依照實際存在的版本決定 hreflang 和 sitemap 項目。
+- 首頁、工具、價格頁和教學總覽英文、繁中、日、西、葡、德六種語言都有，簡體中文有工具頁和價格頁。隱私權、條款、授權說明、AI 修正頁和引擎匯出頁只有英文和繁體中文（其他語言會連到英文頁，並標示「(EN)」）。教學文章是一篇一篇翻譯的，`langsOf()` 會依照實際存在的版本決定 hreflang 和 sitemap 項目。
 - 各語言的教學資料放在 `src/landing-<lang>.js`（slug 對應欄位），裡面的連結用 `{{L}}` 代表語言前綴。`tests/seo.test.mjs` 對每種語言套用同一套品質檢查。
 - 瀏覽器測試需要本機伺服器：先跑 `node tests/dev-server.mjs 8799`（真正的 worker 程式碼，D1 放在記憶體），再跑 `BASE_URL=http://127.0.0.1:8799 IMG_DIR=<dir> node tests/ui.test.mjs`。UI 測試也會打開教學頁連過去的每一組預設參數，檢查有沒有套用。
 
