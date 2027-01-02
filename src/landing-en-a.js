@@ -76,7 +76,7 @@ export default {
   faq: [
   ['Can I get 16×16 instead?','Yes, the slider starts at 8 pixels wide. See the <a href="/pixel-art-canvas-sizes">canvas size guide</a> for what fits into 16×16.'],
   ['My result is 32×21, not 32×32. Why?','The height follows the source aspect ratio. Crop the image to a square before converting.'],
-  ['Is 32×32 free?','Yes. Free exports go up to 64 px wide with five exports a day per browser.'],
+  ['Is 32×32 free?','Yes. Free exports go up to 64 px wide with 15 exports a day per browser.'],
   ['Does it keep my transparent background?','Yes. Pixels that are at least half opaque become fully opaque; the rest become fully transparent.']
   ],
   rel: ['image-to-pixel-art','pixel-art-canvas-sizes','pixel-art-integer-scaling','sprite-sheet-maker'],

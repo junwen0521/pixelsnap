@@ -28,7 +28,7 @@ rows:[
 ["A photo or drawing","Choose an output width and compare the result with and without dithering.","Image conversion"]
 ],
 limitsTitle:"Check these limitations before converting a large set",
-limits:"PixelSnap fits one axis-aligned grid to each image. It cannot automatically separate a character and background drawn at different pixel scales, and rotated artwork may need to be redrawn. The free plan includes five exports per day per browser. Preview your image first to decide whether the result meets your needs.",
+limits:"PixelSnap fits one axis-aligned grid to each image. It cannot automatically separate a character and background drawn at different pixel scales, and rotated artwork may need to be redrawn. The free plan includes 15 exports per day per browser. Preview your image first to decide whether the result meets your needs.",
 guides:"Explore the guides",
 open:"Open PixelSnap",
 pricing:"Compare free and Pro plans",
@@ -60,7 +60,7 @@ rows:[
 ["照片或插畫","選擇輸出寬度，並比較啟用與關閉抖色的結果。","圖片轉換"]
 ],
 limitsTitle:"大量轉換前，請先確認這些限制",
-limits:"PixelSnap 會為每張圖片套用一個與水平、垂直方向平行的網格。它無法自動分開以不同像素比例繪製的角色和背景，旋轉過的作品也可能需要重畫。免費方案每個瀏覽器每天可匯出五次。請先預覽圖片，確認結果是否符合需求。",
+limits:"PixelSnap 會為每張圖片套用一個與水平、垂直方向平行的網格。它無法自動分開以不同像素比例繪製的角色和背景，旋轉過的作品也可能需要重畫。免費方案每個瀏覽器每天可匯出 15 次。請先預覽圖片，確認結果是否符合需求。",
 guides:"瀏覽教學",
 open:"開啟 PixelSnap",
 pricing:"比較免費版與 Pro 方案",
@@ -92,7 +92,7 @@ rows:[
 ["照片或插画","选择输出宽度，并比较启用与关闭抖动的结果。","图片转换"]
 ],
 limitsTitle:"大量转换前，请先确认这些限制",
-limits:"PixelSnap 会为每张图片应用一个与水平、垂直方向平行的网格。它无法自动分开以不同像素比例绘制的角色和背景，旋转过的作品也可能需要重画。免费方案每个浏览器每天可导出五次。请先预览图片，确认结果是否符合需求。",
+limits:"PixelSnap 会为每张图片应用一个与水平、垂直方向平行的网格。它无法自动分开以不同像素比例绘制的角色和背景，旋转过的作品也可能需要重画。免费方案每个浏览器每天可导出 15 次。请先预览图片，确认结果是否符合需求。",
 guides:"浏览教程",
 open:"打开 PixelSnap",
 pricing:"比较免费版与 Pro 方案",
@@ -119,6 +119,7 @@ function section(l){
  s+='<h2>'+esc(d.table)+'</h2><table class="cmp"><thead><tr>'+d.cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'+
  d.rows.map((r,i)=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td><a href="'+targets[i]+'">'+esc(r[2])+'</a></td></tr>').join("")+'</tbody></table>';
  s+='<h2>'+esc(d.limitsTitle)+'</h2><p>'+esc(d.limits)+'</p><p><a class="psx-btn" href="'+existing+'/app">'+esc(d.open)+'</a> · <a href="'+existing+'/pricing">'+esc(d.pricing)+'</a></p>';
+ if(l==="cn")s+='<h2>像素编辑器：手动修瑕疵</h2><p>转换出来的像素画有时会有杂点或断线。转换后点击结果下方的“编辑像素”，就能打开像素编辑器手动修正：铅笔、橡皮擦、油漆桶、滴管和直线，可以撤销、重做、缩放并显示像素网格。编辑结果会用在预览和所有导出格式。所有人都能免费使用，手机和电脑都可以；下载时仍按免费版和 Pro 的导出规则计算。</p>';
  if(d.note)s+='<p>'+esc(d.note)+'</p>';
  return s+'</section>';
 }
