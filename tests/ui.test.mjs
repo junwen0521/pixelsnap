@@ -153,8 +153,8 @@ print("downloads-ok", w, h, len(opaque))
   await page.goto(BASE + "/app", { waitUntil: "networkidle0" });
   await (await page.$("#file")).uploadFile(join(IMG, "demon.png"), join(IMG, "bat.png"));
   await page.waitForFunction(() => !document.getElementById("sheetOpts").hidden); await page.select("#format", "svg"); await page.click("#export");
-  await page.waitForFunction(() => /single image/.test(document.getElementById("msg").textContent), { timeout: 5000 });
-  await page.click("#deact"); await ctx.close();
+  await page.waitForFunction(() => /single image|只選一張|只选一张|1 枚|una sola imagen|uma única imagem|ein einzelnes Bild/i.test(document.getElementById("msg").textContent), { timeout: 5000 }); // the saved language may redirect /app to /zh-tw/app
+  await page.$eval("#deact", (e) => { const d = e.closest("details"); if (d) d.open = true; e.click(); }); await ctx.close();
   console.log("ok   Pro: SVG, indexed PNG, palette ZIP, stitch + bead PDF and colour CSV download and validate against the preview (" + out + ")");
 }
 // 5. language auto-detect for every language, language menu, localized tool end to end
@@ -165,7 +165,7 @@ for (const [lang, want] of [["ja", "/ja"], ["es-MX", "/es"], ["pt-BR", "/pt-br"]
 { const { page, ctx } = await open("/pixel-art-converter-for-sprites", { lang: "ja" }); assert.equal(new URL(page.url()).pathname, "/pixel-art-converter-for-sprites", "English-only guide is not redirected"); await ctx.close(); }
 { const { page, ctx } = await open("/pricing", { lang: "de-DE" }); assert.equal(new URL(page.url()).pathname, "/de/pricing"); 
   await page.click(".langmenu summary"); assert.ok(await page.$eval(".langmenu", (d) => d.open), "menu opens");
-  const items = await page.$$eval(".langmenu a", (as) => as.map((a) => a.textContent)); assert.deepEqual(items.sort(), ["English", "Español", "Português (Brasil)", "日本語", "繁體中文"].sort());
+  const items = await page.$$eval(".langmenu a", (as) => as.map((a) => a.textContent)); assert.deepEqual(items.sort(), ["English", "Español", "Português (Brasil)", "日本語", "简体中文", "繁體中文"].sort());
   await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click('.langmenu a[data-lang="ja"]')]); assert.equal(new URL(page.url()).pathname, "/ja/pricing");
   assert.equal(await page.evaluate(() => localStorage.getItem("ps_lang")), "ja");
   assert.equal(await page.evaluate(() => localStorage.getItem("ps_lang")), "ja");
@@ -214,7 +214,9 @@ const hexList = (v) => (v.match(/#?[0-9a-fA-F]{6}/g) || []).map((h) => h.replac
   await ctx.close(); }
 console.log("ok   " + presets.size + " guide presets apply on load (width, scale, palette, dither, grid fix, outline, custom HEX)");
 { const sw = [...(await import("../src/landing.js")).EXTRA_PALETTES.sweetie16];
-  const { page, ctx } = await open("/app?" + GUIDES["sweetie-16-palette-pixel-art"].en.preset);
+  // custom palettes are Pro: as a free browser the preview is watermarked (extra shades), so check the palette with the Pro test key when available
+  const { page, ctx } = await open("/app?" + GUIDES["sweetie-16-palette-pixel-art"].en.preset, { seed: process.env.PS_TEST_LICENSE ? { ps_license: process.env.PS_TEST_LICENSE } : null });
+  if (process.env.PS_TEST_LICENSE) await page.waitForFunction(() => /Plan: Pro/.test(document.getElementById("plan").textContent), { timeout: 10000 });
   await (await page.$("#file")).uploadFile(join(IMG, "demon.png")); await new Promise((r) => setTimeout(r, 800));
   const cols = await page.evaluate(() => { const c = document.getElementById("out"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, set = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3]) set.add(((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).padStart(6, "0")); return [...set]; });
   assert.ok(cols.length >= 3 && cols.every((c) => sw.includes(c)), "Sweetie 16 result only uses its 16 colours: " + cols.join(","));
@@ -235,9 +237,9 @@ if (!process.env.SKIP_PHONES) {
     assert.ok(ov <= 1, "horizontal overflow " + ov + "px on " + p + " at " + w);
     await page.click(".langmenu summary");
     const box = await page.$$eval(".langmenu li a", (as) => as.map((a) => { const r = a.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, t: a.textContent, vis: getComputedStyle(a).visibility }; }));
-    assert.equal(box.length, 5, "5 other languages on " + p);
+    assert.equal(box.length, 6, "6 other languages (incl. 简体中文) on " + p);
     for (const b of box) assert.ok(b.l >= 0 && b.r <= w && b.w > 40 && b.vis === "visible", "menu item '" + b.t + "' on screen at " + w + " on " + p + " (" + Math.round(b.l) + ".." + Math.round(b.r) + ")");
-    assert.deepEqual(box.map((b) => b.t).sort(), LOCALES.filter((x) => x.code !== l.code).map((x) => x.name).sort(), "menu labels intact on " + p);
+    assert.deepEqual(box.map((b) => b.t).sort(), LOCALES.filter((x) => x.code !== l.code).map((x) => x.name).concat(["简体中文"]).sort(), "menu labels intact on " + p);
     const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); assert.ok(ov2 <= 1, "open menu does not widen the page: " + p + " at " + w);
     n++; await ctx.close();
   }
@@ -251,7 +253,7 @@ if (!process.env.SKIP_PHONES) {
   assert.match(await c.page.$eval("h1", (e) => e.textContent), /ご購入/); assert.ok(await c.page.$eval('meta[name="robots"]', (m) => /noindex/.test(m.content))); await c.ctx.close();
   c = await open("/success?checkout_id=abc123", { lang: "es-ES" }); assert.equal(new URL(c.page.url()).pathname, "/es/success", "browser language on first visit"); await c.ctx.close();
   c = await open("/success?checkout_id=abc123", { lang: "ja", seed: { ps_lang: "en" } }); assert.equal(new URL(c.page.url()).pathname, "/success", "saved English is honoured"); await c.ctx.close();
-  c = await open("/", { lang: "zh-CN" }); assert.equal(new URL(c.page.url()).pathname, "/", "Simplified Chinese is not redirected to Traditional"); await c.ctx.close();
+  c = await open("/", { lang: "zh-CN" }); assert.equal(new URL(c.page.url()).pathname, "/zh-cn", "Simplified Chinese browser goes to /zh-cn (not Traditional)"); await c.ctx.close();
   c = await open("/", { lang: "zh-HK" }); assert.equal(new URL(c.page.url()).pathname, "/zh-tw", "Hong Kong Chinese is"); await c.ctx.close();
   c = await open("/ja/", { lang: "en-US" }); assert.equal(new URL(c.page.url()).pathname, "/ja", "trailing slash is redirected by the server"); await c.ctx.close();
   console.log("ok   saved language redirect, /success in the visitor's language with checkout_id kept, zh-Hans not redirected, trailing slash 301");

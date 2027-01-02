@@ -145,11 +145,11 @@ for (const mode of ["abort", "500"]) {
 { const { page, ctx, fix } = await openStatus("500"); fix(); await page.reload({ waitUntil: "networkidle0" }); await page.waitForFunction(() => /left today/.test(document.getElementById("plan").textContent)); await upload(page, "a.png"); await clean(page, "status ok");
   await ctx.close(); }
 
-// ---- quota: 5 free exports, then the preview is watermarked immediately ----
+// ---- quota: 15 free exports, then the preview is watermarked immediately ----
 { const { page, ctx } = await open();
   await upload(page, "a.png"); await clean(page, "quota start");
-  for (let i = 1; i <= 5; i++) { await page.evaluate(() => { document.getElementById("msg").textContent = ""; }); await page.click("#export"); await page.waitForFunction(() => /Exported/.test(document.getElementById("msg").textContent), { timeout: 10000 }); await settle(page); if (i < 5) await clean(page, "export " + i); }
-  await marked(page, "after 5th free export", /free exports are used up/);
+  for (let i = 1; i <= 15; i++) { await page.evaluate(() => { document.getElementById("msg").textContent = ""; }); await page.click("#export"); await page.waitForFunction(() => /Exported/.test(document.getElementById("msg").textContent), { timeout: 10000 }); await settle(page); if (i < 15) await clean(page, "export " + i); }
+  await marked(page, "after 15th free export", /free exports are used up/);
   assert.match(await page.$eval("#plan", (e) => e.textContent), /\b0\b.*left today/);
   await set(page, "palette", "pico8"); await marked(page, "quota: changing to another free palette does not help", /free exports are used up/);
   console.log("ok   quota exhausted by an export -> watermark at once");
@@ -157,13 +157,18 @@ for (const mode of ["abort", "500"]) {
 
 // ---- quota used up in ANOTHER tab of the same browser: this tab notices (focus / stale-before-paint) ----
 async function otherTabSpendsQuota(ctx) {
-  const b = await ctx.newPage(); await b.setViewport({ width: 1280, height: 900 }); await b.goto(BASE + "/app", { waitUntil: "networkidle0" });
+  const b = await ctx.newPage(); await freshIp(b); await b.setViewport({ width: 1280, height: 900 }); await b.goto(BASE + "/app", { waitUntil: "networkidle0" });
   await b.waitForFunction(() => /Plan:/.test(document.getElementById("plan").textContent)); await upload(b, "a.png");
-  for (let i = 0; i < 5; i++) { await b.evaluate(() => { document.getElementById("msg").textContent = ""; }); await b.click("#export"); await b.waitForFunction(() => /Exported/.test(document.getElementById("msg").textContent), { timeout: 10000 }); }
+  for (let i = 0; i < 15; i++) { await b.evaluate(() => { document.getElementById("msg").textContent = ""; }); await b.click("#export"); await b.waitForFunction(() => /Exported/.test(document.getElementById("msg").textContent), { timeout: 10000 }); }
   await b.close();
 }
+// Each browser here gets its own simulated client IP (local wrangler dev honours cf-connecting-ip), so the per-IP ceiling of 30
+// is not used up by the earlier quota checks in this file or by other suites sharing 127.0.0.1.
+let ipSeq = 0;
+const freshIp = async (p) => { await p.setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + (10 + (ipSeq++)) }); };
 for (const how of ["focus", "stale"]) {
   const { page, ctx } = await open();
+  await freshIp(page); await page.reload({ waitUntil: "networkidle0" }); await page.waitForFunction(() => /Plan:/.test(document.getElementById("plan").textContent));
   await upload(page, "a.png"); await clean(page, "tab A before (" + how + ")");
   await otherTabSpendsQuota(ctx);
   await page.evaluate(() => { const real = Date.now; Date.now = () => real.call(Date) + 40000; }); // A's last status is now "old": > 30 s for the paint check, > 5 s for the focus debounce
