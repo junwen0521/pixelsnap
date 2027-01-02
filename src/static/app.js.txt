@@ -947,6 +947,109 @@
     return n;
   }
 
+
+  // ---------------- pixel editor core (pure helpers; tests/editor.test.mjs loads them between these markers) ----------------
+  // 4-way flood fill on RGBA pixels. Two pixels match when both are transparent, or both opaque with the same colour.
+  // Returns the number of pixels changed.
+  function edSame(d, i, t) {
+    var a = d[i + 3] >= 128, b = t[3] >= 128;
+    if (!a || !b) return !a && !b;
+    return d[i] === t[0] && d[i + 1] === t[1] && d[i + 2] === t[2];
+  }
+  // conn = 8 lets the fill cross diagonally touching pixels; default 4.
+  function edFill(d, w, h, x, y, col, conn) {
+    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+    var i0 = (y * w + x) * 4, t = [d[i0], d[i0 + 1], d[i0 + 2], d[i0 + 3] >= 128 ? 255 : 0];
+    var fill = [col[0], col[1], col[2], col[3] >= 128 ? 255 : 0];
+    if (edSame(t, 0, fill) && (t[3] >= 128) === (fill[3] >= 128)) return 0;
+    var stack = [x, y], n = 0, seen = new Uint8Array(w * h);
+    seen[y * w + x] = 1;
+    while (stack.length) {
+      var cy = stack.pop(), cx = stack.pop(), i = (cy * w + cx) * 4;
+      d[i] = fill[0]; d[i + 1] = fill[1]; d[i + 2] = fill[2]; d[i + 3] = fill[3]; n++;
+      var nb = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
+      if (conn === 8) nb.push([cx + 1, cy + 1], [cx + 1, cy - 1], [cx - 1, cy + 1], [cx - 1, cy - 1]);
+      for (var k = 0; k < nb.length; k++) {
+        var nx = nb[k][0], ny = nb[k][1];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        var p = ny * w + nx;
+        if (seen[p]) continue;
+        if (!edSame(d, p * 4, t)) continue;
+        seen[p] = 1; stack.push(nx, ny);
+      }
+    }
+    return n;
+  }
+  // Palette-constrained colour: with a palette and "any colour" off, snap to the nearest palette colour.
+  function edConstrain(c, pal, any) {
+    if (any || !pal || !pal.length) return [c[0], c[1], c[2]];
+    var n = nearest(pal, c[0], c[1], c[2]);
+    return [n[0], n[1], n[2]];
+  }
+  // Undo / redo history of whole-image snapshots (pixel art is small, so full snapshots are cheap).
+  function edHistory(limit) {
+    var undo = [], redo = [];
+    limit = limit || 60;
+    return {
+      push: function (before) { undo.push(before); if (undo.length > limit) undo.shift(); redo = []; },
+      undo: function (current) { if (!undo.length) return null; redo.push(current); return undo.pop(); },
+      redo: function (current) { if (!redo.length) return null; undo.push(current); return redo.pop(); },
+      canUndo: function () { return undo.length > 0; },
+      canRedo: function () { return redo.length > 0; },
+      clear: function () { undo = []; redo = []; },
+      depth: function () { return [undo.length, redo.length]; }
+    };
+  }
+  function edClone(im) { var c = new ImageData(im.width, im.height); c.data.set(im.data); return c; }
+  function edEqual(a, b) {
+    if (!a || !b || a.width !== b.width || a.height !== b.height) return false;
+    for (var i = 0; i < a.data.length; i++) if (a.data[i] !== b.data[i]) return false;
+    return true;
+  }
+  // Bresenham line between two pixels.
+  function edLine(x0, y0, x1, y1) {
+    var pts = [], dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+    for (;;) {
+      pts.push([x0, y0]);
+      if (x0 === x1 && y0 === y1) break;
+      var e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+    return pts;
+  }
+  // Pixels of the rectangle spanned by two corners: outline (1 px border) or filled.
+  function edRect(x0, y0, x1, y1, filled) {
+    var pts = [], xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    for (var y = ya; y <= yb; y++) for (var x = xa; x <= xb; x++) {
+      if (filled || x === xa || x === xb || y === ya || y === yb) pts.push([x, y]);
+    }
+    return pts;
+  }
+  // Integer zoom only: 1x, 2x, 3x ... up to 64x. dir > 0 zooms in to the next integer, dir < 0 out.
+  function edZoomStep(z, dir) {
+    var n = dir > 0 ? Math.floor(z + 1e-6) + 1 : Math.ceil(z - 1e-6) - 1;
+    return Math.max(1, Math.min(64, n));
+  }
+  // Largest integer zoom at which a w x h image fits in availW x availH (at least 1x).
+  function edFitZoom(w, h, availW, availH) {
+    return Math.max(1, Math.min(64, Math.floor(Math.min(availW / w, availH / h) + 1e-6)));
+  }
+  // Free plan: every opaque pixel whose colour is not in the palette becomes the nearest palette colour.
+  // Returns a new image (the input is not changed) so the editor keeps showing what the user drew.
+  function edSnapPalette(im, pal) {
+    var out = edClone(im);
+    if (!pal || !pal.length) return out;
+    var d = out.data, set = {};
+    pal.forEach(function (p) { set[(p[0] << 16) | (p[1] << 8) | p[2]] = 1; });
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128 || set[(d[i] << 16) | (d[i + 1] << 8) | d[i + 2]]) continue;
+      var n = nearest(pal, d[i], d[i + 1], d[i + 2]);
+      d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2];
+    }
+    return out;
+  }
+  // ---------------- end pixel editor core ----------------
   var sources = []; // ImageData (capped 1024)
   var lastPal = null, isPro = false; // palette used by the last render; plan of this browser
   function settings() {
@@ -989,7 +1092,11 @@
   var STATUS_BACKOFF = [5000, 15000, 30000];
   function render() {
     if (!sources.length) return;
-    results = processAll();
+    var fresh = processAll();
+    var edDecision = edBeforeRender(fresh);
+    if (edDecision === false) return;
+    if (edDecision === "keep") { edKeepRender(); return; }
+    results = fresh;
     document.dispatchEvent(new CustomEvent("pixelsnap:palette", { detail: { palette: $("palette").value, colors: lastPal ? lastPal.map(function (c) { return c.slice(); }) : null } }));
     var r = results[0];
     if ($("lockAspect") && $("lockAspect").checked && $("height")) { var hh = Math.max(+$("height").min, Math.min(+$("height").max, r.height)); $("height").value = hh; $("hv").textContent = hh; if ($("heightInput") && document.activeElement !== $("heightInput")) $("heightInput").value = hh; }
@@ -1002,6 +1109,7 @@
     $("sheetOpts").hidden = results.length < 2;
     $("export").textContent = results.length > 1 ? T("Export sprite sheet ZIP", "匯出精靈圖 ZIP") : T("Export PNG", "匯出 PNG");
     updateFormat();
+    edAfterRender();
   }
   // current watermark decision from the live controls + plan + quota + status (same inputs the server sees in /api/export, minus the export format)
   function currentMark() {
@@ -1092,6 +1200,7 @@
   function statusOk(j) {
     statusState = "ok"; lastStatusAt = Date.now(); statusFails = 0; clearTimeout(statusRetry);
     isPro = j.plan === "pro"; quotaLeft = isPro || typeof j.remaining !== "number" ? null : j.remaining; quotaReset = j.resetAt || null;
+    if (ED.open) edSyncSwatches();
     passOffer = j.pass_offer || null; updateFormat(); paintPreview(); // watermark follows plan + quota at once
       var manage = ' · <a href="' + (ZH ? "/zh-tw/license" : "/license") + '">' + T("Manage / lost key", "管理／找回授權碼") + "</a>";
       if (j.plan === "pro" && j.kind === "pass" && j.expires_at) {
@@ -1174,8 +1283,8 @@
   };
   PRO_NAMES.format = function () { var sel = $("format"); return sel.options[sel.selectedIndex].textContent.replace(/ · Pro$/, ""); };
   // builds the file for a Pro format from the current result and downloads it; false when it cannot (message shown)
-  function exportFormat(fmt, s, cjk) {
-    var im = fmtImage(fmt, results[0], s), cols, bytes, mk = function (data, type) { return new Blob([data], { type: type }); };
+  function exportFormat(fmt, s, cjk, src) {
+    var im = fmtImage(fmt, (src || results)[0], s), cols, bytes, mk = function (data, type) { return new Blob([data], { type: type }); };
     if (fmt === "svg") { download(mk(svgText(im, s.scale), "image/svg+xml"), "pixelsnap.svg"); return true; }
     if (fmt === "csv") { download(mk(colourCsv(im), "text/csv"), "pixelsnap_colours.csv"); return true; }
     if (fmt === "indexed" || fmt === "palette") {
@@ -1220,12 +1329,14 @@
         if (!j.ok) { msg(T("Export failed, please try again.", "匯出失敗，請稍後再試")); return; }
         if (j.plan !== "pro" && typeof j.remaining === "number") { quotaLeft = j.remaining; quotaReset = j.resetAt || quotaReset; paintPreview(); } // quota just used up -> watermark now, refreshStatus confirms it
         var k = s.scale, done;
+        // Free plan: colours outside the selected free palette (e.g. drawn with "Any colour") are snapped to it before the file is built.
+        var exResults = j.plan === "pro" ? results : results.map(function (im) { return edSnapPalette(im, lastPal); });
         if (fmt !== "png") {
-          done = (fmt === "stitch" || fmt === "bead" ? loadCjk(CUR) : Promise.resolve(null)).then(function (cjk) { if (!exportFormat(fmt, s, cjk)) throw "stop"; });
+          done = (fmt === "stitch" || fmt === "bead" ? loadCjk(CUR) : Promise.resolve(null)).then(function (cjk) { if (!exportFormat(fmt, s, cjk, exResults)) throw "stop"; });
         }
-        else if (results.length === 1) { done = new Promise(function (res) { scaled(results[0], k).toBlob(function (b) { download(b, "pixelsnap.png"); res(); }); }); }
+        else if (exResults.length === 1) { done = new Promise(function (res) { scaled(exResults[0], k).toBlob(function (b) { download(b, "pixelsnap.png"); res(); }); }); }
         else {
-          var base = "pixelsnap_sheet", L = layoutSheet(results, { scale: k, padding: s.padding, trim: s.trim });
+          var base = "pixelsnap_sheet", L = layoutSheet(exResults, { scale: k, padding: s.padding, trim: s.trim });
           done = pngBytes(toCanvas(L.sheet)).then(function (png) {
             download(zip([
               { name: base + ".png", data: png },
@@ -1496,4 +1607,612 @@
   window.addEventListener("focus", recheckStatus);
   setInterval(function () { if (document.visibilityState === "visible" && !isPro && (quotaLeft === null || quotaLeft > 0)) refreshStatus(); }, 60000);
   refreshStatus();
+
+  // ---------------- pixel editor (manual touch-up of the converted result, before export) ----------------
+  // Edits change results[] in place, so the preview and every export (PNG, sprite sheet, SVG, indexed PNG, palette files, charts, CSV)
+  // use the edited pixels. Exporting still goes through the same /api/export call, quota, size limits and watermark rules.
+  var ED = {
+    open: false, frame: 0, tool: "pencil", size: 1, mirror: "off", grid: true, any: false, colour: [0, 0, 0],
+    rectFill: false, fill8: false, ask: null,
+    zoom: 8, fit: true, panX: 0, panY: 0, hist: [], base: [], baseSources: null, dirty: false, snap: null, built: false,
+    stroke: null, pointers: {}, pinch: null, space: false, hover: null, lineFrom: null, pal: null, palName: ""
+  };
+  var edEl = {};
+  function edMake(tag, attrs, text) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (k === "class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]); });
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function edBtn(label, title, cls) { var b = edMake("button", { type: "button", class: "ed-btn" + (cls ? " " + cls : "") }, label); if (title) { b.title = title; b.setAttribute("aria-label", title); } return b; }
+  function edHist(i) { if (!ED.hist[i]) ED.hist[i] = edHistory(80); return ED.hist[i]; }
+  function edAnyDirty() {
+    if (ED.base.length !== results.length) return false;
+    for (var i = 0; i < results.length; i++) if (!edEqual(results[i], ED.base[i])) return true;
+    return false;
+  }
+  function edSnapshotControls() {
+    var s = {};
+    document.querySelectorAll(".panel input, .panel select, .panel textarea").forEach(function (el, n) {
+      if (el.type === "file" || el.id === "lic") return;
+      s[el.id || ("n" + n)] = el.type === "checkbox" ? el.checked : el.value;
+    });
+    return s;
+  }
+  function edRestoreControls(s) {
+    if (!s) return;
+    document.querySelectorAll(".panel input, .panel select, .panel textarea").forEach(function (el, n) {
+      if (el.type === "file" || el.id === "lic") return;
+      var k = el.id || ("n" + n); if (!(k in s)) return;
+      if (el.type === "checkbox") el.checked = s[k]; else el.value = s[k];
+    });
+    ["width", "height", "ncol", "scale"].forEach(function (id) { var v = document.getElementById(id + "v"); if (v && $(id)) v.textContent = $(id).value; });
+    if ($("ncolWrap")) $("ncolWrap").hidden = $("palette").value !== "autoN";
+    if ($("customWrap")) $("customWrap").hidden = $("palette").value !== "custom";
+    if (typeof syncSizeLock === "function") syncSizeLock();
+    if (typeof syncPresetState === "function") syncPresetState();
+    ["bgTol", "bgHalo", "bgShrink", "bgAlpha"].forEach(function (id) { if ($(id) && $(id + "V")) $(id + "V").textContent = $(id).value; });
+    if ($("bgOpts") && $("bgRemove")) $("bgOpts").hidden = !$("bgRemove").checked;
+    updateOutSize(); updateFormat();
+  }
+  function edDrawSrc() { var src = $("src"); if (!ED.baseSources || !ED.baseSources.length) return; src.width = ED.baseSources[0].width; src.height = ED.baseSources[0].height; src.getContext("2d").putImageData(ED.baseSources[0], 0, 0); }
+  // Called by render() with the freshly converted frames. Returns false when the user keeps the manual edits (render stops).
+  function edBeforeRender(fresh) {
+    if (!ED.dirty) return true;
+    var same = fresh.length === ED.base.length && fresh.every(function (f, i) { return edEqual(f, ED.base[i]); });
+    if (same) return "keep";
+    // Ask in a styled in-site dialog. Until the user answers, the edits stay and nothing is re-converted.
+    if (!ED.ask) {
+      ED.ask = true;
+      edAskDiscard(function (yes) {
+        ED.ask = null;
+        if (yes) { ED.dirty = false; ED.hist = []; render(); return; }
+        var newImage = sources !== ED.baseSources;
+        sources = ED.baseSources || sources;
+        edRestoreControls(ED.snap);
+        if (newImage) edDrawSrc();
+      });
+    }
+    return false;
+  }
+  function edAfterRender() {
+    ED.base = results.map(edClone);
+    ED.baseSources = sources;
+    ED.snap = edSnapshotControls();
+    ED.hist = [];
+    if (ED.frame >= results.length) ED.frame = 0;
+    ED.fit = true;
+    edSync();
+  }
+  function edKeepRender() { edSync(); }
+
+  // palette used for constrained drawing: the palette of the last conversion, or the colours in the image when there is none
+  function edPalette() {
+    if (ED.pal && ED.pal.length) return ED.pal;
+    var seen = {}, out = [];
+    results.forEach(function (im) { var d = im.data; for (var i = 0; i < d.length && out.length < 256; i += 4) { if (d[i + 3] < 128) continue; var k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!seen[k]) { seen[k] = 1; out.push([d[i], d[i + 1], d[i + 2]]); } } });
+    return out;
+  }
+  document.addEventListener("pixelsnap:palette", function (e) { ED.pal = e.detail && e.detail.colors; ED.palName = e.detail ? e.detail.palette : ""; });
+
+  function edBuild() {
+    if (ED.built) return;
+    ED.built = true;
+    var stage = document.querySelector("section.stage");
+    var open = edBtn(T("Edit pixels", "編輯像素"), T("Fix flaws in the pixel result by hand", "手動修正像素結果的瑕疵"), "ed-open");
+    open.id = "edOpen"; open.disabled = true;
+    var view = document.getElementById("out") ? document.getElementById("out").parentNode : stage;
+    view.appendChild(open);
+    open.addEventListener("click", function () { if (ED.open) edClose(); else edOpen(); });
+
+    var box = edMake("section", { class: "ed", id: "edBox", "aria-label": T("Pixel editor", "像素編輯器") });
+    box.hidden = true;
+    var head = edMake("div", { class: "ed-head" });
+    head.appendChild(edMake("h2", { class: "ed-title" }, T("Pixel editor", "像素編輯器")));
+    var frames = edMake("div", { class: "ed-frames", role: "group" });
+    head.appendChild(frames);
+    var close = edBtn(T("Done editing", "完成編輯"), "", "ed-close");
+    head.appendChild(close);
+    close.addEventListener("click", edClose);
+    box.appendChild(head);
+    box.appendChild(edMake("p", { class: "hint ed-intro" }, T("Draw on the converted pixels to fix flaws. Your edits are used by the preview and by every export.", "直接在轉換後的像素上修正瑕疵。預覽和所有匯出格式都會使用你編輯後的結果。")));
+
+    var tools = edMake("div", { class: "ed-tools", role: "toolbar", "aria-label": T("Tools", "工具") });
+    var toolDefs = [["pencil", T("Pencil", "鉛筆"), "B"], ["eraser", T("Eraser", "橡皮擦"), "E"], ["fill", T("Fill", "油漆桶"), "G"], ["pick", T("Eyedropper", "滴管"), "I"], ["line", T("Line", "直線"), "L"], ["rect", T("Rectangle", "矩形"), "R"], ["pan", T("Pan", "移動"), "H"]];
+    ED.toolBtns = {};
+    toolDefs.forEach(function (t) {
+      var b = edBtn("", t[1] + " (" + t[2] + ")");
+      b.appendChild(edMake("span", { class: "ed-ico ed-ico-" + t[0], "aria-hidden": "true" }));
+      b.appendChild(edMake("span", { class: "ed-lbl" }, t[1]));
+      b.setAttribute("aria-pressed", "false"); b.dataset.tool = t[0];
+      b.addEventListener("click", function () { edSetTool(t[0]); });
+      tools.appendChild(b); ED.toolBtns[t[0]] = b;
+    });
+    box.appendChild(tools);
+
+    var opts = edMake("div", { class: "ed-opts" });
+    var sizeWrap = edMake("label", { class: "ed-opt" }, T("Brush", "筆刷") + " ");
+    var size = edMake("select", { class: "ed-size", "aria-label": T("Brush size", "筆刷大小") });
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach(function (n) { size.appendChild(edMake("option", { value: String(n) }, n + " px")); });
+    sizeWrap.appendChild(size); opts.appendChild(sizeWrap);
+    size.addEventListener("change", function () { ED.size = +size.value; });
+    function toggle(label, key, fn) {
+      var l = edMake("label", { class: "ed-opt ed-check" }), c = edMake("input", { type: "checkbox" });
+      l.appendChild(c); l.appendChild(document.createTextNode(" " + label)); opts.appendChild(l);
+      c.addEventListener("change", function () { ED[key] = c.checked; fn && fn(); });
+      return c;
+    }
+    var mirWrap = edMake("label", { class: "ed-opt" }, T("Mirror", "鏡像") + " ");
+    var mir = edMake("select", { class: "ed-mirror", "aria-label": T("Mirror drawing", "鏡像繪製") });
+    [["off", T("Off", "關閉")], ["x", T("Left-right (X)", "左右（X）")], ["y", T("Top-bottom (Y)", "上下（Y）")], ["xy", T("Both (X + Y)", "左右＋上下（X＋Y）")]].forEach(function (o) { mir.appendChild(edMake("option", { value: o[0] }, o[1])); });
+    mirWrap.appendChild(mir); opts.appendChild(mirWrap);
+    mir.addEventListener("change", function () { ED.mirror = mir.value; edDraw(); });
+    ED.mirrorSel = mir;
+    ED.rectFillBox = toggle(T("Filled rectangle", "填滿矩形"), "rectFill");
+    ED.fill8Box = toggle(T("8-way fill", "八方向填色"), "fill8");
+    ED.gridBox = toggle(T("Pixel grid", "像素格線"), "grid", edDraw); ED.gridBox.checked = true;
+    box.appendChild(opts);
+
+    var zoom = edMake("div", { class: "ed-zoom", role: "group", "aria-label": T("Zoom", "縮放") });
+    var zo = edBtn("−", T("Zoom out", "縮小")), zi = edBtn("+", T("Zoom in", "放大")), zf = edBtn(T("Fit", "符合視窗"), T("Fit the whole image", "顯示整張圖"));
+    var zl = edMake("span", { class: "ed-zoomlvl", "aria-live": "off" }, "");
+    zo.addEventListener("click", function () { edZoomStepBy(-1); });
+    zi.addEventListener("click", function () { edZoomStepBy(1); });
+    zf.addEventListener("click", function () { ED.fit = true; edDraw(); });
+    zoom.appendChild(zo); zoom.appendChild(zl); zoom.appendChild(zi); zoom.appendChild(zf);
+    var undo = edBtn(T("Undo", "復原"), T("Undo", "復原") + " (Ctrl+Z)"), redo = edBtn(T("Redo", "重做"), T("Redo", "重做") + " (Ctrl+Shift+Z)");
+    var reset = edBtn(T("Reset to converted", "還原成轉換結果"), T("Undo all manual edits on this frame", "清除這一張的所有手動編輯"));
+    undo.addEventListener("click", function () { edUndo(); });
+    redo.addEventListener("click", function () { edRedo(); });
+    reset.addEventListener("click", function () { edReset(); });
+    zoom.appendChild(undo); zoom.appendChild(redo); zoom.appendChild(reset);
+    box.appendChild(zoom);
+    ED.undoBtn = undo; ED.redoBtn = redo; ED.resetBtn = reset; ED.zoomLbl = zl; ED.frames = frames;
+
+    var wrap = edMake("div", { class: "ed-canvaswrap" });
+    var cv = edMake("canvas", { class: "ed-canvas", tabindex: "0", "aria-label": T("Editor canvas. Arrow keys move the cursor, Space or Enter draws.", "編輯畫布。方向鍵移動游標，空白鍵或 Enter 繪製。") });
+    wrap.appendChild(cv);
+    box.appendChild(wrap);
+    ED.canvas = cv; ED.wrap = wrap;
+
+    var pal = edMake("div", { class: "ed-pal" });
+    var cur = edMake("span", { class: "ed-cur", title: T("Current colour", "目前顏色") });
+    pal.appendChild(cur);
+    var sw = edMake("div", { class: "ed-swatches", role: "group", "aria-label": T("Palette colours", "調色盤顏色") });
+    pal.appendChild(sw);
+    var anyL = edMake("label", { class: "ed-opt ed-check" }), anyC = edMake("input", { type: "checkbox" });
+    anyL.appendChild(anyC); anyL.appendChild(document.createTextNode(" " + T("Any colour", "任意顏色")));
+    var picker = edMake("input", { type: "color", class: "ed-picker", "aria-label": T("Pick any colour", "選擇任意顏色"), value: "#000000" });
+    picker.disabled = true;
+    pal.appendChild(anyL); pal.appendChild(picker);
+    var anyNote = edMake("span", { class: "hint ed-anynote" }, "🔒 " + T("Any colour is a Pro feature. Free exports always use the selected palette.", "任意顏色是 Pro 功能。免費版匯出一律使用所選的調色盤。"));
+    pal.appendChild(anyNote);
+    anyC.addEventListener("change", function () { ED.any = anyC.checked && isPro; anyC.checked = ED.any; picker.disabled = !ED.any; edSyncSwatches(); });
+    ED.anyBox = anyC; ED.anyLabel = anyL; ED.anyNote = anyNote;
+    picker.addEventListener("input", function () { ED.colour = hexToRgb(picker.value); edSyncColour(); });
+    box.appendChild(pal);
+    ED.swatches = sw; ED.cur = cur; ED.picker = picker;
+
+    var status = edMake("p", { class: "hint ed-status", role: "status", "aria-live": "polite" }, "");
+    box.appendChild(status); ED.status = status;
+    box.appendChild(edMake("p", { class: "hint ed-keys" }, T("Shortcuts: B pencil, E eraser, G fill, I eyedropper, L line, R rectangle, H pan, Shift+drag with the pencil draws a straight line, Ctrl+Z undo, Ctrl+Shift+Z or Ctrl+Y redo. Zoom is always a whole number (1×, 2×, 3×…). Touch: one finger draws, two fingers pinch to zoom and pan. Hold Space to pan.", "快捷鍵：B 鉛筆、E 橡皮擦、G 油漆桶、I 滴管、L 直線、R 矩形、H 移動、用鉛筆時按住 Shift 拖曳可畫直線、Ctrl+Z 復原、Ctrl+Shift+Z 或 Ctrl+Y 重做。縮放一律是整數倍（1×、2×、3×…）。觸控：單指繪製，雙指縮放和移動。按住空白鍵可拖曳移動。")));
+    stage.appendChild(box);
+    edEl.box = box; edEl.open = open;
+    edBindCanvas();
+    if (window.ResizeObserver) new ResizeObserver(function () { if (ED.open) edDraw(); }).observe(wrap);
+  }
+
+  // In-site confirmation (neon dialog) instead of the browser confirm(). cb(true) = discard edits and continue.
+  function edAskDiscard(cb) {
+    var dlg = ED.dlg;
+    if (!dlg) {
+      dlg = edMake("dialog", { class: "ps-dialog ed-dialog", "aria-labelledby": "edDlgTitle", "aria-describedby": "edDlgText" });
+      var title = edMake("h2", { class: "ps-dialog-title", id: "edDlgTitle" }, T("Discard manual edits?", "要捨棄手動編輯嗎？"));
+      var body = edMake("div", { class: "ps-dialog-body" });
+      body.appendChild(edMake("p", { id: "edDlgText" }, T("Converting again with these settings will discard your manual pixel edits. Continue?", "用這些設定重新轉換會捨棄你手動編輯的像素。要繼續嗎？")));
+      var row = edMake("div", { class: "ed-dlg-btns" });
+      var cancel = edBtn(T("Cancel", "取消"), "", "ed-dlg-cancel"), okb = edBtn(T("Discard and continue", "捨棄並繼續"), "", "ed-dlg-ok");
+      row.appendChild(cancel); row.appendChild(okb); body.appendChild(row);
+      dlg.appendChild(title); dlg.appendChild(body);
+      document.body.appendChild(dlg);
+      ED.dlg = dlg; ED.dlgCancel = cancel; ED.dlgOk = okb;
+      var answer = function (yes) {
+        if (!ED.dlgCb) return;
+        var fn = ED.dlgCb; ED.dlgCb = null;
+        if (dlg.open) dlg.close();
+        fn(yes);
+      };
+      cancel.addEventListener("click", function () { answer(false); });
+      okb.addEventListener("click", function () { answer(true); });
+      dlg.addEventListener("cancel", function (e) { e.preventDefault(); answer(false); }); // Esc = cancel
+      dlg.addEventListener("click", function (e) { if (e.target === dlg) answer(false); }); // click on the backdrop = cancel
+    }
+    ED.dlgCb = cb;
+    if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    ED.dlgCancel.focus();
+  }
+  function edOpen() {
+    if (!results.length) return;
+    edBuild();
+    ED.open = true; edEl.box.hidden = false;
+    edEl.open.textContent = T("Close editor", "關閉編輯器");
+    if (ED.frame >= results.length) ED.frame = 0;
+    ED.fit = true;
+    edSync();
+    edEl.box.scrollIntoView({ block: "nearest" });
+  }
+  function edClose() {
+    ED.open = false; if (edEl.box) edEl.box.hidden = true;
+    if (edEl.open) edEl.open.textContent = T("Edit pixels", "編輯像素");
+  }
+  function edSetTool(t) { ED.tool = t; ED.lineFrom = null; ED.shape = null; edSyncTools(); edDraw(); }
+  // "Any colour" is Pro-only: free users see it disabled with a lock note, and a stale ED.any never counts.
+  function edAnyOn() { return !!(ED.any && isPro); }
+  function edSyncAny() {
+    if (!ED.anyBox) return;
+    if (!isPro) ED.any = false;
+    ED.anyBox.disabled = !isPro;
+    ED.anyBox.checked = edAnyOn();
+    ED.picker.disabled = !edAnyOn();
+    ED.anyLabel.classList.toggle("ed-locked", !isPro);
+    ED.anyNote.hidden = isPro;
+  }
+  function edSyncTools() {
+    Object.keys(ED.toolBtns || {}).forEach(function (k) { var on = k === ED.tool; ED.toolBtns[k].setAttribute("aria-pressed", on ? "true" : "false"); ED.toolBtns[k].classList.toggle("on", on); });
+    if (ED.canvas) ED.canvas.style.cursor = ED.tool === "pan" ? "grab" : ED.tool === "pick" ? "copy" : "crosshair";
+  }
+  function edSyncColour() {
+    if (!ED.cur) return;
+    var c = ED.colour;
+    ED.cur.style.background = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+    ED.picker.value = rgbToHex(c);
+    [].forEach.call(ED.swatches.children, function (b) { b.setAttribute("aria-pressed", b.dataset.rgb === c.join(",") ? "true" : "false"); });
+  }
+  function edSyncSwatches() {
+    var pal = edPalette(), key = pal.map(function (c) { return c.join(","); }).join(";");
+    if (ED.swatches.dataset.key !== key) {
+      ED.swatches.dataset.key = key; ED.swatches.textContent = "";
+      pal.forEach(function (c) {
+        var b = edMake("button", { type: "button", class: "ed-sw", "aria-pressed": "false" });
+        b.style.background = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+        b.dataset.rgb = c.join(","); b.title = rgbToHex(c); b.setAttribute("aria-label", rgbToHex(c));
+        b.addEventListener("click", function () { ED.colour = c.slice(); if (ED.tool === "eraser" || ED.tool === "pick" || ED.tool === "pan") edSetTool("pencil"); edSyncColour(); });
+        ED.swatches.appendChild(b);
+      });
+    }
+    // keep the current colour inside the palette unless "any colour" is on (Pro)
+    edSyncAny();
+    var cc = edConstrain(ED.colour, ED.pal && ED.pal.length ? ED.pal : null, edAnyOn());
+    if (!edAnyOn() && ED.pal && ED.pal.length) ED.colour = cc;
+    edSyncColour();
+  }
+  function edSyncFrames() {
+    var f = ED.frames; f.textContent = "";
+    if (results.length < 2) return;
+    results.forEach(function (im, i) {
+      var b = edBtn(String(i + 1), F("Frame {n}", "第 {n} 張", { n: i + 1 }), "ed-frame");
+      b.setAttribute("aria-pressed", i === ED.frame ? "true" : "false");
+      var c = edMake("canvas", { "aria-hidden": "true" });
+      paintCanvas(c, im, currentMark().locked, 64);
+      b.appendChild(c);
+      b.addEventListener("click", function () { ED.frame = i; ED.fit = true; ED.lineFrom = null; edSync(); });
+      f.appendChild(b);
+    });
+  }
+  function edSync() {
+    if (!ED.built) { if (results.length) { edBuild(); } else return; }
+    edEl.open.disabled = !results.length;
+    if (!ED.open) return;
+    if (!results.length) { edClose(); return; }
+    edSyncTools(); edSyncSwatches(); edSyncFrames(); edButtons(); edDraw();
+  }
+  function edButtons() {
+    var h = edHist(ED.frame);
+    ED.undoBtn.disabled = !h.canUndo(); ED.redoBtn.disabled = !h.canRedo();
+    ED.resetBtn.disabled = !(results[ED.frame] && ED.base[ED.frame] && !edEqual(results[ED.frame], ED.base[ED.frame]));
+    var edited = edAnyDirty();
+    ED.status.textContent = edited ? T("Edited by hand. Exports and the preview use your edits.", "已手動編輯。匯出和預覽都會使用你的編輯結果。") : "";
+    if (edEl.open) edEl.open.classList.toggle("ed-edited", edited);
+  }
+  function edChanged() {
+    ED.dirty = edAnyDirty();
+    painted = { res: null, locked: null };
+    paintPreview(); updateFormat(); updateOutSize();
+    edSyncFrames(); edButtons(); edDraw();
+  }
+
+  // ---- view transform ----
+  function edView() {
+    var im = results[ED.frame], cv = ED.canvas, wrap = ED.wrap;
+    var cssW = Math.max(200, wrap.clientWidth), maxH = Math.max(240, Math.min(640, Math.round(window.innerHeight * 0.7))), cssH = maxH;
+    var dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); }
+    cv.style.height = cssH + "px";
+    if (ED.fit) {
+      ED.zoom = edFitZoom(im.width, im.height, cssW - 16, cssH - 16);
+      // a fitted image does not need a tall empty canvas: shrink the canvas to the picture (at least 220 px)
+      cssH = Math.max(220, Math.min(maxH, Math.ceil(im.height * ED.zoom) + 16));
+      ED.panX = Math.round((cssW - im.width * ED.zoom) / 2); ED.panY = Math.round((cssH - im.height * ED.zoom) / 2);
+    }
+    if (cv.height !== Math.round(cssH * dpr)) cv.height = Math.round(cssH * dpr);
+    cv.style.height = cssH + "px";
+    return { im: im, cssW: cssW, cssH: cssH, dpr: dpr };
+  }
+  function edClampPan(v) {
+    var iw = v.im.width * ED.zoom, ih = v.im.height * ED.zoom, m = 24;
+    ED.panX = Math.min(v.cssW - m, Math.max(m - iw, ED.panX));
+    ED.panY = Math.min(v.cssH - m, Math.max(m - ih, ED.panY));
+  }
+  function edDraw() {
+    if (!ED.open || !results.length || !results[ED.frame]) return;
+    var v = edView(), im = v.im, cv = ED.canvas, x = cv.getContext("2d");
+    edClampPan(v);
+    x.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+    x.fillStyle = "#0b0920"; x.fillRect(0, 0, v.cssW, v.cssH);
+    var z = ED.zoom, ox = Math.round(ED.panX), oy = Math.round(ED.panY), W = im.width * z, H = im.height * z;
+    // checkerboard behind transparent pixels
+    x.save(); x.beginPath(); x.rect(ox, oy, W, H); x.clip();
+    var cs = Math.max(4, Math.min(12, z / 2));
+    for (var by = 0; by < H; by += cs) for (var bx = 0; bx < W; bx += cs) { x.fillStyle = ((bx / cs + by / cs) & 1) ? "#3a3460" : "#2a2548"; x.fillRect(ox + bx, oy + by, cs, cs); }
+    x.restore();
+    // the picture: clean pixels, or the same watermarked picture the locked preview shows (never a clean Pro-locked result)
+    var locked = currentMark().locked;
+    var pic = edMake("canvas", {});
+    paintCanvas(pic, im, locked, Math.max(W, H, 256));
+    x.imageSmoothingEnabled = false;
+    x.drawImage(pic, ox, oy, W, H);
+    if (ED.grid && z >= 6) {
+      x.strokeStyle = "rgba(255,255,255,0.18)"; x.lineWidth = 1; x.beginPath();
+      for (var gx = 0; gx <= im.width; gx++) { var px = ox + gx * z + 0.5; x.moveTo(px, oy); x.lineTo(px, oy + H); }
+      for (var gy = 0; gy <= im.height; gy++) { var py = oy + gy * z + 0.5; x.moveTo(ox, py); x.lineTo(ox + W, py); }
+      x.stroke();
+    }
+    x.strokeStyle = "#ff62bd"; x.lineWidth = 2; x.strokeRect(ox - 1, oy - 1, W + 2, H + 2);
+    // hover / keyboard cursor
+    var hv = ED.lineFrom || ED.hover;
+    if (hv && ED.tool !== "pan") {
+      var s = ED.tool === "pencil" || ED.tool === "eraser" || ED.tool === "line" ? ED.size : 1, o = Math.floor((s - 1) / 2);
+      x.strokeStyle = "#6ff5ee"; x.lineWidth = 2;
+      edMirrorPts(hv[0] - o, hv[1] - o, im.width, im.height, s).forEach(function (m) { x.strokeRect(ox + m[0] * z + 1, oy + m[1] * z + 1, s * z - 2, s * z - 2); });
+    }
+    if (ED.lineFrom && ED.hover && ED.tool === "line") {
+      x.fillStyle = "rgba(111,245,238,0.45)";
+      edLine(ED.lineFrom[0], ED.lineFrom[1], ED.hover[0], ED.hover[1]).forEach(function (p) { x.fillRect(ox + p[0] * z, oy + p[1] * z, z, z); });
+    }
+    if (ED.shape && ED.shape.kind === "rect" && ED.hover) {
+      x.fillStyle = "rgba(111,245,238,0.45)";
+      edRect(ED.shape.from[0], ED.shape.from[1], ED.hover[0], ED.hover[1], ED.rectFill).forEach(function (p) { edMirrorPts(p[0], p[1], im.width, im.height, 1).forEach(function (m) { x.fillRect(ox + m[0] * z, oy + m[1] * z, z, z); }); });
+    }
+    ED.zoomLbl.textContent = "×" + (Math.round(z * 100) / 100);
+    cv.dataset.zoom = String(z); cv.dataset.panX = String(ox); cv.dataset.panY = String(oy); // view transform (read by tests)
+  }
+  // Pinch zoom: jump to the nearest integer zoom once the pinch changed the scale by 25 % or more.
+  function edPinchZoom(f, cx, cy) {
+    if (f >= 1.25) edZoomStepBy(1, cx, cy);
+    else if (f <= 0.8) edZoomStepBy(-1, cx, cy);
+  }
+  function edZoomStepBy(dir, cx, cy) {
+    var v = edView();
+    if (cx === undefined) { cx = v.cssW / 2; cy = v.cssH / 2; }
+    var nz = edZoomStep(ED.zoom, dir);
+    if (nz === ED.zoom && !ED.fit) return;
+    var ix = (cx - ED.panX) / ED.zoom, iy = (cy - ED.panY) / ED.zoom;
+    ED.zoom = nz; ED.fit = false;
+    ED.panX = cx - ix * nz; ED.panY = cy - iy * nz;
+    edDraw();
+  }
+  function edPixelAt(e) {
+    var r = ED.canvas.getBoundingClientRect(), im = results[ED.frame];
+    // the picture is drawn at the rounded pan, so map the pointer with the same rounded offsets
+    var x = Math.floor((e.clientX - r.left - Math.round(ED.panX)) / ED.zoom), y = Math.floor((e.clientY - r.top - Math.round(ED.panY)) / ED.zoom);
+    return [x, y, x >= 0 && y >= 0 && x < im.width && y < im.height];
+  }
+
+  // ---- editing operations ----
+  // The pixel and its mirrored copies: X = left-right, Y = top-bottom, XY = both.
+  function edMirrorPts(x, y, w, h, s) {
+    var mx = w - s - x, my = h - s - y, m = ED.mirror, pts = [[x, y]];
+    if (m === "x" || m === "xy") pts.push([mx, y]);
+    if (m === "y" || m === "xy") pts.push([x, my]);
+    if (m === "xy") pts.push([mx, my]);
+    return pts;
+  }
+  function edStamp(d, w, h, x, y, col) {
+    var s = ED.size, o = Math.floor((s - 1) / 2);
+    for (var yy = y - o; yy < y - o + s; yy++) for (var xx = x - o; xx < x - o + s; xx++) {
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      var i = (yy * w + xx) * 4;
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = col[3];
+    }
+  }
+  function edPaintAt(x, y, col) {
+    var im = results[ED.frame], d = im.data, w = im.width, h = im.height;
+    var s = ED.size, o = Math.floor((s - 1) / 2);
+    edMirrorPts(x - o, y - o, w, h, s).forEach(function (m) { edStamp(d, w, h, m[0] + o, m[1] + o, col); });
+  }
+  // paint single pixels (no brush size) with mirroring, used by the rectangle
+  function edPutAt(x, y, col) {
+    var im = results[ED.frame], d = im.data, w = im.width, h = im.height;
+    edMirrorPts(x, y, w, h, 1).forEach(function (m) {
+      if (m[0] < 0 || m[1] < 0 || m[0] >= w || m[1] >= h) return;
+      var i = (m[1] * w + m[0]) * 4;
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = col[3];
+    });
+  }
+  function edStrokeTo(x, y, col) {
+    var st = ED.stroke;
+    if (st.last) edLine(st.last[0], st.last[1], x, y).forEach(function (p) { edPaintAt(p[0], p[1], col); });
+    else edPaintAt(x, y, col);
+    st.last = [x, y];
+  }
+  function edColour() { var c = ED.colour; return ED.tool === "eraser" ? [0, 0, 0, 0] : [c[0], c[1], c[2], 255]; }
+  function edBegin(x, y) {
+    var im = results[ED.frame];
+    if (ED.tool === "pick") {
+      var i = (y * im.width + x) * 4;
+      if (im.data[i + 3] >= 128) { ED.colour = edConstrain([im.data[i], im.data[i + 1], im.data[i + 2]], ED.pal && ED.pal.length ? ED.pal : null, edAnyOn()); edSyncColour(); edSetTool("pencil"); }
+      return;
+    }
+    if (ED.tool === "fill") {
+      var before = edClone(im), col = edColour();
+      var n = 0, conn = ED.fill8 ? 8 : 4;
+      edMirrorPts(x, y, im.width, im.height, 1).forEach(function (m) { n += edFill(im.data, im.width, im.height, m[0], m[1], col, conn); });
+      if (n && !edEqual(before, im)) { edHist(ED.frame).push(before); edChanged(); }
+      return;
+    }
+    if (ED.tool === "line") {
+      if (!ED.lineFrom) { ED.lineFrom = [x, y]; edDraw(); return; }
+      var b0 = edClone(im), c0 = edColour(), a = ED.lineFrom;
+      edLine(a[0], a[1], x, y).forEach(function (p) { edPaintAt(p[0], p[1], c0); });
+      ED.lineFrom = null;
+      if (!edEqual(b0, im)) { edHist(ED.frame).push(b0); edChanged(); } else edDraw();
+      return;
+    }
+    if (ED.tool === "rect") {
+      ED.shape = { kind: "rect", from: [x, y], before: edClone(im) };
+      ED.stroke = { before: ED.shape.before, last: null, shape: true };
+      edDraw();
+      return;
+    }
+    ED.stroke = { before: edClone(im), last: null, start: [x, y], straight: false };
+    edStrokeTo(x, y, edColour());
+    edDraw();
+  }
+  // Shift + drag with the pencil or eraser: a straight line from where the drag started.
+  function edStraightTo(x, y, col) {
+    var st = ED.stroke, im = results[ED.frame];
+    im.data.set(st.before.data);
+    edLine(st.start[0], st.start[1], x, y).forEach(function (p) { edPaintAt(p[0], p[1], col); });
+    st.straight = true;
+  }
+  function edEnd(x, y) {
+    var st = ED.stroke; if (!st) return;
+    ED.stroke = null;
+    var im = results[ED.frame];
+    if (st.shape && ED.shape) {
+      var sh = ED.shape; ED.shape = null;
+      var end = x === undefined ? sh.from : [x, y], col = edColour();
+      edRect(sh.from[0], sh.from[1], end[0], end[1], ED.rectFill).forEach(function (p) { edPutAt(p[0], p[1], col); });
+    }
+    if (!edEqual(st.before, im)) { edHist(ED.frame).push(st.before); edChanged(); } else edDraw();
+  }
+  function edUndo() {
+    if (!ED.open) return;
+    var im = results[ED.frame], prev = edHist(ED.frame).undo(edClone(im));
+    if (prev) { results[ED.frame] = prev; edChanged(); }
+  }
+  function edRedo() {
+    if (!ED.open) return;
+    var im = results[ED.frame], next = edHist(ED.frame).redo(edClone(im));
+    if (next) { results[ED.frame] = next; edChanged(); }
+  }
+  function edReset() {
+    if (!ED.open || !ED.base[ED.frame]) return;
+    var im = results[ED.frame];
+    if (edEqual(im, ED.base[ED.frame])) return;
+    edHist(ED.frame).push(edClone(im));
+    results[ED.frame] = edClone(ED.base[ED.frame]);
+    edChanged();
+  }
+
+  function edBindCanvas() {
+    var cv = ED.canvas;
+    cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); edZoomStepBy(e.deltaY < 0 ? 1 : -1, e.clientX - cv.getBoundingClientRect().left, e.clientY - cv.getBoundingClientRect().top); }, { passive: false });
+    cv.addEventListener("pointerdown", function (e) {
+      if (!results.length) return;
+      cv.focus({ preventScroll: true });
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      ED.pointers[e.pointerId] = [e.clientX, e.clientY];
+      var ids = Object.keys(ED.pointers);
+      if (ids.length === 2) { // second finger: cancel the stroke and pinch instead
+        if (ED.stroke) { results[ED.frame].data.set(ED.stroke.before.data); ED.stroke = null; ED.shape = null; edDraw(); }
+        var a = ED.pointers[ids[0]], b = ED.pointers[ids[1]];
+        ED.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 };
+        return;
+      }
+      if (ids.length > 2) return;
+      var pan = ED.tool === "pan" || ED.space || e.button === 1 || e.button === 2;
+      if (pan) { ED.panning = { x: e.clientX, y: e.clientY, px: ED.panX, py: ED.panY }; return; }
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      var p = edPixelAt(e);
+      ED.hover = [p[0], p[1]];
+      if (!p[2]) { edDraw(); return; }
+      ED.shiftDown = !!e.shiftKey;
+      edBegin(p[0], p[1]);
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (ED.pointers[e.pointerId]) ED.pointers[e.pointerId] = [e.clientX, e.clientY];
+      if (ED.pinch) {
+        var ids = Object.keys(ED.pointers); if (ids.length < 2) return;
+        var a = ED.pointers[ids[0]], b = ED.pointers[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+        var r = cv.getBoundingClientRect();
+        ED.panX += cx - ED.pinch.cx; ED.panY += cy - ED.pinch.cy;
+        if (ED.pinch.d > 0 && d > 0) { var f = d / ED.pinch.d; var z0 = ED.zoom; edPinchZoom(f, cx - r.left, cy - r.top); if (ED.zoom !== z0) ED.pinch.d = d; }
+        ED.pinch = { d: d, cx: cx, cy: cy };
+        ED.fit = false; edDraw();
+        return;
+      }
+      if (ED.panning) { ED.panX = ED.panning.px + e.clientX - ED.panning.x; ED.panY = ED.panning.py + e.clientY - ED.panning.y; ED.fit = false; edDraw(); return; }
+      var p = edPixelAt(e);
+      ED.hover = p[2] ? [p[0], p[1]] : null;
+      if (ED.stroke && ED.stroke.shape) { /* rectangle preview is drawn from ED.hover */ }
+      else if (ED.stroke && p[2]) {
+        if (ED.stroke.start && (e.shiftKey || ED.shiftDown) && (ED.tool === "pencil" || ED.tool === "eraser")) edStraightTo(p[0], p[1], edColour());
+        else if (ED.stroke.straight) { /* keep the straight line once Shift was used */ }
+        else edStrokeTo(p[0], p[1], edColour());
+      }
+      edDraw();
+    });
+    function up(e) {
+      delete ED.pointers[e.pointerId];
+      if (ED.pinch && Object.keys(ED.pointers).length < 2) ED.pinch = null;
+      if (ED.panning) { ED.panning = null; return; }
+      var p = e && e.clientX !== undefined ? edPixelAt(e) : null;
+      if (ED.stroke && ED.stroke.shape && p && p[2]) ED.hover = [p[0], p[1]];
+      if (p && p[2]) edEnd(p[0], p[1]); else if (ED.stroke && ED.stroke.shape && ED.hover) edEnd(ED.hover[0], ED.hover[1]); else edEnd();
+    }
+    cv.addEventListener("pointerup", up);
+    cv.addEventListener("pointercancel", up);
+    cv.addEventListener("pointerleave", function () { if (!ED.stroke) { ED.hover = null; edDraw(); } });
+    // touch: never scroll the page while a finger is on the canvas
+    cv.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+    cv.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+    // keyboard cursor for accessibility
+    var kb = null;
+    cv.addEventListener("keydown", function (e) {
+      if (!ED.open) return;
+      var im = results[ED.frame]; if (!im) return;
+      if (!kb) kb = [Math.floor(im.width / 2), Math.floor(im.height / 2)];
+      var k = e.key;
+      if (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown") {
+        e.preventDefault();
+        kb[0] = Math.max(0, Math.min(im.width - 1, kb[0] + (k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0)));
+        kb[1] = Math.max(0, Math.min(im.height - 1, kb[1] + (k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0)));
+        ED.hover = kb.slice(); edDraw();
+      } else if (k === " " || k === "Enter") {
+        if (k === " " && ED.space) return;
+        e.preventDefault(); edBegin(kb[0], kb[1]); edEnd();
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (!ED.open) return;
+      var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.altKey && (e.key === "z" || e.key === "Z")) { if (typing) return; e.preventDefault(); if (e.shiftKey) edRedo(); else edUndo(); return; }
+      if (mod && (e.key === "y" || e.key === "Y")) { if (typing) return; e.preventDefault(); edRedo(); return; }
+      if (mod || e.altKey || typing) return;
+      if (e.key === " " && !ED.space) { if (t === cv || (t && t.tagName === "BODY")) { ED.space = true; cv.style.cursor = "grab"; if (t === cv) e.preventDefault(); } return; }
+      var map = { b: "pencil", e: "eraser", g: "fill", i: "pick", l: "line", r: "rect", h: "pan" };
+      var tool = map[(e.key || "").toLowerCase()];
+      if (tool) { e.preventDefault(); edSetTool(tool); }
+      else if (e.key === "Escape") { ED.lineFrom = null; if (ED.shape) { results[ED.frame].data.set(ED.shape.before.data); ED.shape = null; ED.stroke = null; } edDraw(); }
+      else if (e.key === "+" || e.key === "=") edZoomStepBy(1);
+      else if (e.key === "-") edZoomStepBy(-1);
+    });
+    document.addEventListener("keyup", function (e) { if (e.key === " ") { ED.space = false; edSyncTools(); } });
+    window.addEventListener("resize", function () { if (ED.open) edDraw(); });
+  }
+  // ---------------- end pixel editor ----------------
 })();

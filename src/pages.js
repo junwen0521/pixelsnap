@@ -161,7 +161,8 @@ function home(o) {
     "<div class=card><h3>🧩 " + t(o, "AI pixel art grid fix", "AI 像素圖網格修復") + "</h3><p>" + t(o, "Detects the true cell size and phase on both axes, snaps every grid line to the nearest real edge, and keeps the dominant colour of each cell instead of a muddy average.", "自動偵測兩個方向真正的格子大小與位置，把每條格線吸附到實際邊緣，每格取主色而不是平均色，邊緣不會變髒。") + "</p></div>" +
     "<div class=card><h3>🎨 " + t(o, "Palette lock", "限定調色盤") + "</h3><p>" + t(o, "PICO-8, Game Boy, NES, CGA, Endesga 32, your own HEX list, or a deterministic auto palette (same image = same colours every time).", "PICO-8、Game Boy、NES、CGA、Endesga 32、自訂 HEX，或固定結果的自動調色盤（同一張圖每次顏色一樣）。") + "</p></div>" +
     "<div class=card><h3>🗂️ " + t(o, "Sprite sheets for your engine", "可直接匯入引擎的精靈圖") + "</h3><p>" + t(o, "Batch-convert frames with one shared palette, optional padding and trim, and download a ZIP with the PNG, an Aseprite-format JSON (Phaser, Godot/Unity importers), a Godot 4 SpriteFrames .tres and Unity Sprite Editor slice settings.", "多張影格共用同一組調色盤，可設定 padding 與裁切透明邊，下載 ZIP：PNG、Aseprite 格式 JSON（Phaser 及 Godot／Unity 匯入外掛可讀）、Godot 4 SpriteFrames .tres，以及 Unity Sprite Editor 切圖設定。") + " " + link(o, "/sprite-sheet-export", t(o, "How to import", "匯入說明")) + "</p></div>" +
-    "</section>" +
+        "<div class=card><h3>✏️ " + t(o, "Pixel editor for touch-ups", "像素編輯器，手動修瑕疵") + "</h3><p>" + t(o, "Converted pixel art sometimes has stray pixels. Open the pixel editor to fix them by hand: pencil, eraser, fill, eyedropper and line, with undo and redo, zoom and a pixel grid. Your edits go into the preview and every export.", "轉出來的像素圖有時會有雜點或斷線。打開像素編輯器就能手動修正：鉛筆、橡皮擦、油漆桶、滴管和直線，可復原、重做、縮放並顯示像素格線。編輯結果會用在預覽和所有匯出格式。") + "</p></div>" +
+"</section>" +
     '<section class="card"><h2>' + t(o, "Guides", "教學") + '</h2><ul class="rel">' +
     homeGuides(o).map((s) => '<li><a href="' + href(o, "/" + s) + '">' + GUIDES[s][o.lang].h + "</a></li>").join("") +
     '</ul><p><a href="' + href(o, "/guides") + '">' + t(o, "All guides", "所有教學") + "</a></p></section>" +
@@ -170,7 +171,8 @@ function home(o) {
     '<section class="card faq"><h2>' + t(o, "FAQ", "常見問題") + "</h2>" +
     "<h3>" + t(o, "Are my images uploaded?", "圖片會被上傳嗎？") + "</h3><p>" + t(o, "No. All image processing happens in your browser. The server only counts exports (with irreversible hashes).", "不會。所有影像處理都在瀏覽器裡完成，伺服器只記錄匯出次數（不可還原的雜湊值）。") + "</p>" +
     "<h3>" + t(o, "Can I use the output commercially?", "轉出來的圖可以商用嗎？") + "</h3><p>" + t(o, "Yes, the output is yours, provided you have the rights to the input image.", "可以，輸出屬於你（前提是原圖你有權使用）。") + "</p>" +
-    "<h3>" + t(o, "Which engines can read the export?", "匯出檔哪些引擎能用？") + "</h3><p>" + t(o, "Godot 4 loads the .tres SpriteFrames directly. The JSON uses Aseprite's array format, which Phaser and many Godot/Unity importer plugins read. Unity has no built-in JSON importer, so we give you the exact Sprite Editor grid-slice settings instead.", "Godot 4 可直接載入 .tres SpriteFrames。JSON 採 Aseprite 陣列格式，Phaser 與許多 Godot／Unity 匯入外掛都能讀。Unity 本身沒有內建 JSON 匯入，所以我們附上 Sprite Editor 的切圖設定。") + "</p></section>",
+    "<h3>" + t(o, "Which engines can read the export?", "匯出檔哪些引擎能用？") + "</h3><p>" + t(o, "Godot 4 loads the .tres SpriteFrames directly. The JSON uses Aseprite's array format, which Phaser and many Godot/Unity importer plugins read. Unity has no built-in JSON importer, so we give you the exact Sprite Editor grid-slice settings instead.", "Godot 4 可直接載入 .tres SpriteFrames。JSON 採 Aseprite 陣列格式，Phaser 與許多 Godot／Unity 匯入外掛都能讀。Unity 本身沒有內建 JSON 匯入，所以我們附上 Sprite Editor 的切圖設定。") + "</p>" +
+    "<h3>" + t(o, "Can I fix pixels by hand after converting?", "轉換後可以手動修正像素嗎？") + "</h3><p>" + t(o, "Yes. After converting, click Edit pixels under the result to open the pixel editor. It is free for everyone and works on phones and computers. Editing does not use up exports; downloading still follows the free and Pro export rules.", "可以。轉換後點結果下方的「編輯像素」就能打開像素編輯器。所有人都能免費使用，手機和電腦都可以。編輯不會扣匯出次數，下載時仍照免費版和 Pro 的匯出規則計算。") + "</p></section>",
     ldApp(o));
 }
 
@@ -492,7 +494,7 @@ function notFound(o) {
 }
 
 export function renderPage(path, o) {
-  o = Object.assign({ origin: "", lang: "en", contact: "wuyoung877" + "@gmail.com", freeDaily: 5, checkout: {}, manage: {} }, o || {});
+  o = Object.assign({ origin: "", lang: "en", contact: "wuyoung877" + "@gmail.com", freeDaily: 15, checkout: {}, manage: {} }, o || {});
   if (path !== "/404" && !langsOf(path).includes(o.lang)) return null; // e.g. /ja/privacy does not exist: the legal and help pages are English + 繁體中文 only
   switch (path) {
     case "/": return home(o);
