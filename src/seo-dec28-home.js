@@ -119,7 +119,7 @@ function section(l){
  s+='<h2>'+esc(d.table)+'</h2><table class="cmp"><thead><tr>'+d.cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'+
  d.rows.map((r,i)=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td><a href="'+targets[i]+'">'+esc(r[2])+'</a></td></tr>').join("")+'</tbody></table>';
  s+='<h2>'+esc(d.limitsTitle)+'</h2><p>'+esc(d.limits)+'</p><p><a class="psx-btn" href="'+existing+'/app">'+esc(d.open)+'</a> · <a href="'+existing+'/pricing">'+esc(d.pricing)+'</a></p>';
- if(l==="cn")s+='<h2>像素编辑器：手动修瑕疵</h2><p>转换出来的像素画有时会有杂点或断线。转换后点击结果下方的“编辑像素”，就能打开像素编辑器手动修正：铅笔、橡皮擦、油漆桶、滴管和直线，可以撤销、重做、缩放并显示像素网格。编辑结果会用在预览和所有导出格式。所有人都能免费使用，手机和电脑都可以；下载时仍按免费版和 Pro 的导出规则计算。</p>';
+ if(l==="cn")s+='<h2>像素编辑器：手动修瑕疵</h2><p>转换出来的像素画有时会有杂点或断线。转换后点击结果下方的“编辑像素”，就能打开像素编辑器手动修正：铅笔、橡皮擦、油漆桶、滴管、直线、矩形和移动，支持镜像绘制，可以撤销、重做、缩放并显示像素网格。编辑结果会用在预览和所有导出格式。所有人都能免费使用，手机和电脑都可以；下载时仍按免费版和 Pro 的导出规则计算。</p>';
  if(d.note)s+='<p>'+esc(d.note)+'</p>';
  return s+'</section>';
 }
