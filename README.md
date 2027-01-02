@@ -1,5 +1,12 @@
 # PixelSnap
 
+**👉 線上使用：[https://pixelsnap.indiepixeltools.com/zh-tw/app](https://pixelsnap.indiepixeltools.com/zh-tw/app)**（免安裝、打開瀏覽器就能用，免費版每天 15 次匯出，內建像素編輯器可以手動修圖）
+
+- 繁體中文：https://pixelsnap.indiepixeltools.com/zh-tw/app
+- 简体中文：https://pixelsnap.indiepixeltools.com/zh-cn/app
+- English：https://pixelsnap.indiepixeltools.com/app
+
+
 PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素圖，也能修正 AI 生成的「假像素圖」（格子不是剛好一個像素、邊緣模糊的那種），再批次匯出 sprite sheet 給遊戲引擎用。後端跑在 Cloudflare Workers（免費方案）加 D1，線上版本在 https://pixelsnap.indiepixeltools.com 。
 
 圖片處理全部在瀏覽器裡完成（`src/static/app.js.txt`），圖片不會上傳。Worker 負責送頁面、計算免費匯出次數、驗證授權金鑰和處理付款 webhook（`src/worker.js`）。執行時沒有載入任何第三方程式碼，色盤都是公開的顏色清單（PICO-8、Game Boy、CGA、NES、Endesga 32）。
@@ -16,6 +23,22 @@ PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素�
 - 免費版匯出加上浮水印預覽，並新增一次性付費的 Pro pass（`src/i18n-pass.js`）。
 - 免費版每天匯出次數從 5 次調成 15 次（2027-01-01）。
 - 新增測試：浮水印、Pro pass、非正方形、匯出尺寸、審查修正項目（`tests/`）。
+- 新增像素編輯器：轉換後可以在結果上手動修瑕疵，有鉛筆、橡皮擦（變透明）、油漆桶、滴管、直線和矩形（外框或填滿，快捷鍵 R）、筆刷 1～8 px、左右（X）／上下（Y）／兩者（X＋Y）鏡像、四方向或八方向填色、用鉛筆按住 Shift 拖曳畫直線、復原／重做、還原成轉換結果、整數倍縮放（符合視窗會取放得下的最大整數倍）、移動和像素格線。「任意顏色」是 Pro 功能，免費版匯出時會把不在所選調色盤裡的顏色換成最接近的調色盤顏色。捨棄編輯前會跳出站內的霓虹風格確認框。編輯本身免費，匯出仍照原本的次數、尺寸和浮水印規則。
+
+## 像素編輯器
+
+轉換後按結果下方的「編輯像素」，就能直接在像素圖上手動修瑕疵。編輯結果會用在預覽和所有匯出格式。
+
+- 工具：鉛筆（B）、橡皮擦（E，擦成透明）、油漆桶（G）、滴管（I）、直線（L）、矩形（R，可選外框或填滿）、移動（H）
+- 筆刷大小 1～8 px；用鉛筆或橡皮擦按住 Shift 拖曳可以畫直線
+- 鏡像繪製：左右（X）、上下（Y）、左右＋上下（X＋Y）
+- 油漆桶可切換四方向或八方向填色
+- 復原／重做（Ctrl+Z、Ctrl+Shift+Z 或 Ctrl+Y），以及「還原成轉換結果」
+- 縮放一律是整數倍，「符合視窗」會取放得下的最大整數倍
+- 顏色預設從調色盤挑選；「任意顏色」是 Pro 功能，免費版匯出時會把不在所選調色盤裡的顏色換成最接近的調色盤顏色
+- 改設定會重新轉換時，如果有手動編輯，會跳出站內的確認框詢問是否捨棄
+- 手機可用：單指繪製、雙指縮放和移動，色塊至少 40 px
+- 介面有繁體中文、简体中文、English 等語言
 
 ## 免費和 Pro
 
@@ -89,7 +112,7 @@ PixelSnap 是我做的像素圖工具網站：可以把一般圖片轉成像素�
 `STRIPE_PAYMENT_LINK_MONTHLY|YEARLY`、`STRIPE_WEBHOOK_SECRET`（`/api/webhooks/stripe`）、`STRIPE_PORTAL_URL`。
 這些會透過 `/success` 的領取流程發出 `PS-XXXX-XXXX-XXXX-XXXX` 格式的金鑰。
 
-其他變數：`HASH_SALT`（secret，必填）、`CONTACT_EMAIL`（預設 wuyoung877@gmail.com）、`SITE_URL`。
+其他變數：`HASH_SALT`（secret，必填）、`CONTACT_EMAIL`（聯絡信箱，在 Cloudflare 設定）、`SITE_URL`。
 
 ### 手動發金鑰
 ```bash
